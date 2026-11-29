@@ -22,6 +22,28 @@ AirPods의 머리 움직임 센서로 공부 중 졸음(꾸벅임)을 감지해�
  - 화면을 꺼도 감지가 계속되도록 위치 권한과 백그라운드 오디오를 써요. 모니터링 중에는 배터리를 조금 더 써요.
  - 테스트용 실행 인자로 `-dp-fast`를 주면 추가 탐지가 1분, 미동 판정이 30초로 줄어요. (Xcode > Product > Scheme > Edit Scheme > Run > Arguments)
 
+## 단위 테스트 (XCTest)
+
+Swift의 단위 테스트 도구인 **XCTest**를 써요. Xcode에 들어 있어서 따로 설치할 게 없어요. 테스트 파일은 `AirPodsProMotionTests/` 폴더에 있어요.
+
+| 테스트 파일 | 테스트 대상 | 내용 |
+|---|---|---|
+| `NodDetectorTests.swift` | `DailyPod/NodDetector.swift` | 꾸벅임 판정 (18도 이상 기울었다가 8도 이내로 돌아오면 1회, 네 방향, 2분 안에 4회면 졸음) |
+| `MovementDetectorTests.swift` | `DailyPod/MovementDetector.swift` | 추가 탐지의 움직임 판정 (가속도 0.06g, 자세 변화 6도) |
+| `StretchMissionTests.swift` | `DailyPod/StretchMission.swift` | 스트레칭 미션 단계, 목표 각도, 안내 문구 |
+| `NapTimeTests.swift` | `DailyPod/NapTime.swift` | 쪽잠 시간 1~60분 보정, 시간 표시(MM:SS) |
+
+실행 방법
+ - Xcode에서 `Cmd + U`를 눌러요. (왼쪽 테스트 탐색기에서 개별 실행도 돼요)
+ - 터미널에서는 아래처럼 실행해요. 시뮬레이터 이름은 본인 환경에 맞게 바꿔요.
+
+```bash
+xcodebuild -project AirPodsProMotion.xcodeproj -scheme AirPodsProMotion \
+  -destination 'platform=iOS Simulator,name=iPhone 16' test
+```
+
+테스트 규칙: 클래스는 `XCTestCase`를 상속하고, 함수 이름은 `test`로 시작해요. 결과는 `XCTAssertEqual(실제값, 예상값)`, `XCTAssertTrue(...)`처럼 판별해요. 테스트 타깃의 Team과 Bundle ID(`...tests`)도 본인 걸로 바꿔야 해요.
+
 ---
 
 # AirPodsPro-Motion-Sampler
