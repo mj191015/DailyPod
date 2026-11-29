@@ -240,8 +240,8 @@ final class DailyPodStore {
     @ObservationIgnored private var calibrationSamples: [(pitch: Double, roll: Double)] = []
     @ObservationIgnored private var excursionStart: [Date?] = [nil, nil, nil, nil]
     @ObservationIgnored private var excursionPeak = [0.0, 0.0, 0.0, 0.0]
-    @ObservationIgnored private var nodArmed = [false, false, false, false]   // 방향별로 기준보다 충분히 기울어진 상태인지 (앞, 뒤, 오른쪽, 왼쪽)
-    @ObservationIgnored private var lastPitch: Double?
+    @ObservationIgnored private var nodDetector = NodDetector()
+    @ObservationIgnored private var movementDetector = MovementDetector()
     @ObservationIgnored private var missionLastSample: Date?
 
     @ObservationIgnored private var tickTask: Task<Void, Never>?
@@ -285,7 +285,7 @@ final class DailyPodStore {
     // MARK: 파생 값
 
     var nodCount: Int {
-        nodTimes.filter { now.timeIntervalSince($0) < DailyPodRules.nodWindow }.count
+        NodWindow.count(nodTimes, at: now, window: DailyPodRules.nodWindow)
     }
 
     /// 모니터링 시작 직후 3초 동안 정면 기준을 자동으로 잡는 중인지
@@ -341,8 +341,8 @@ final class DailyPodStore {
         nodTimes = []
         stillSeconds = 0
         calibrationSamples = []
-        nodArmed = [false, false, false, false]
-        lastPitch = nil
+        nodDetector.reset()
+        movementDetector.reset()
         phase = .monitoring
         startKeepAlive()
         airPodsDisconnected = false
@@ -395,8 +395,8 @@ final class DailyPodStore {
             // 다시 연결되면 정자세 기준을 새로 잡고 이어서 감지한다
             calibrationEnd = Date().addingTimeInterval(DailyPodRules.calibrationSeconds)
             calibrationSamples = []
-            nodArmed = [false, false, false, false]
-            lastPitch = nil
+            nodDetector.reset()
+            movementDetector.reset()
         }
     }
 
@@ -433,15 +433,7 @@ final class DailyPodStore {
         #if DEBUG
         logExcursions(tilts, d.timestamp)
         #endif
-        for i in tilts.indices {
-            if tilts[i] >= DailyPodRules.nodDegrees {
-                nodArmed[i] = true
-            } else if nodArmed[i] && tilts[i] <= DailyPodRules.nodReturnDegrees {
-                nodArmed = [false, false, false, false]
-                registerNod()
-                return
-            }
-        }
+        if nodDetector.update(forward: forward, roll: roll) { registerNod() }
     }
 
     #if DEBUG
@@ -465,9 +457,7 @@ final class DailyPodStore {
     #endif
 
     private func detectMovement(_ d: SensorData) {
-        let turned = lastPitch.map { abs(d.pitch - $0) } ?? 0
-        lastPitch = d.pitch
-        if d.acceleration >= DailyPodRules.movementAcceleration || turned >= DailyPodRules.movementDegrees {
+        if movementDetector.isMoving(pitch: d.pitch, acceleration: d.acceleration) {
             registerMovement()
         }
     }
@@ -514,7 +504,7 @@ final class DailyPodStore {
     func registerMovement() { stillSeconds = 0 }
 
     private func pruneNods() {
-        nodTimes.removeAll { now.timeIntervalSince($0) >= DailyPodRules.nodWindow }
+        nodTimes = NodWindow.recent(nodTimes, at: now, window: DailyPodRules.nodWindow)
     }
 
     // MARK: 쪽잠

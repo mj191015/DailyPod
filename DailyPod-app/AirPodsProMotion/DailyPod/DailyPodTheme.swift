@@ -233,11 +233,3 @@ struct SegmentedRing: View {
         .animation(.easeOut(duration: 0.3), value: count)
     }
 }
-
-func formatClock(_ seconds: TimeInterval, hours: Bool = false) -> String {
-    let s = max(0, Int(seconds.rounded(.down)))
-    if hours {
-        return String(format: "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
-    }
-    return String(format: "%02d:%02d", s / 60, s % 60)
-}

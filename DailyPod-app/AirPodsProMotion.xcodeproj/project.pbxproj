@@ -27,7 +27,24 @@
 		DA220008000000000000BB00 /* AlarmService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110008000000000000AA00 /* AlarmService.swift */; };
 		DA220009000000000000BB00 /* silence.caf in Resources */ = {isa = PBXBuildFile; fileRef = DA110009000000000000AA00 /* silence.caf */; };
 		DA220006000000000000BB00 /* StretchMission.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110006000000000000AA00 /* StretchMission.swift */; };
+		DA220010000000000000BB00 /* NodDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110010000000000000AA00 /* NodDetector.swift */; };
+		DA220011000000000000BB00 /* MovementDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110011000000000000AA00 /* MovementDetector.swift */; };
+		DA220012000000000000BB00 /* NapTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110012000000000000AA00 /* NapTime.swift */; };
+		DA420000000000000000FF00 /* NodDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA410000000000000000EE00 /* NodDetectorTests.swift */; };
+		DA420001000000000000FF00 /* MovementDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA410001000000000000EE00 /* MovementDetectorTests.swift */; };
+		DA420002000000000000FF00 /* StretchMissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA410002000000000000EE00 /* StretchMissionTests.swift */; };
+		DA420003000000000000FF00 /* NapTimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA410003000000000000EE00 /* NapTimeTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		DA400007000000000000DD00 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8E4A85CD251A37600077CDAC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8E4A85D4251A37600077CDAC;
+			remoteInfo = AirPodsProMotion;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		8E176585282AAB5B00AE621C /* AlertViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertViews.swift; sourceTree = "<group>"; };
@@ -52,10 +69,25 @@
 		DA110008000000000000AA00 /* AlarmService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmService.swift; sourceTree = "<group>"; };
 		DA110009000000000000AA00 /* silence.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = silence.caf; sourceTree = "<group>"; };
 		DA110006000000000000AA00 /* StretchMission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StretchMission.swift; sourceTree = "<group>"; };
+		DA110010000000000000AA00 /* NodDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodDetector.swift; sourceTree = "<group>"; };
+		DA110011000000000000AA00 /* MovementDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementDetector.swift; sourceTree = "<group>"; };
+		DA110012000000000000AA00 /* NapTime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapTime.swift; sourceTree = "<group>"; };
+		DA400002000000000000DD00 /* AirPodsProMotionTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AirPodsProMotionTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		DA410000000000000000EE00 /* NodDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodDetectorTests.swift; sourceTree = "<group>"; };
+		DA410001000000000000EE00 /* MovementDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementDetectorTests.swift; sourceTree = "<group>"; };
+		DA410002000000000000EE00 /* StretchMissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StretchMissionTests.swift; sourceTree = "<group>"; };
+		DA410003000000000000EE00 /* NapTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapTimeTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		8E4A85D2251A37600077CDAC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DA400005000000000000DD00 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -69,6 +101,7 @@
 			isa = PBXGroup;
 			children = (
 				8E4A85D7251A37600077CDAC /* AirPodsProMotion */,
+				DA400003000000000000DD00 /* AirPodsProMotionTests */,
 				8E4A85D6251A37600077CDAC /* Products */,
 			);
 			sourceTree = "<group>";
@@ -77,6 +110,7 @@
 			isa = PBXGroup;
 			children = (
 				8E4A85D5251A37600077CDAC /* AirPodsProMotion.app */,
+				DA400002000000000000DD00 /* AirPodsProMotionTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -118,11 +152,25 @@
 				DA11000400000000000000AA /* DailyPodFullScreens.swift */,
 				DA11000500000000000000AA /* DailyPodRootView.swift */,
 				DA110006000000000000AA00 /* StretchMission.swift */,
+				DA110012000000000000AA00 /* NapTime.swift */,
+				DA110011000000000000AA00 /* MovementDetector.swift */,
+				DA110010000000000000AA00 /* NodDetector.swift */,
 				DA110009000000000000AA00 /* silence.caf */,
 				DA110008000000000000AA00 /* AlarmService.swift */,
 				DA110007000000000000AA00 /* AirPodsInterface.swift */,
 			);
 			path = DailyPod;
+			sourceTree = "<group>";
+		};
+		DA400003000000000000DD00 /* AirPodsProMotionTests */ = {
+			isa = PBXGroup;
+			children = (
+				DA410000000000000000EE00 /* NodDetectorTests.swift */,
+				DA410001000000000000EE00 /* MovementDetectorTests.swift */,
+				DA410002000000000000EE00 /* StretchMissionTests.swift */,
+				DA410003000000000000EE00 /* NapTimeTests.swift */,
+			);
+			path = AirPodsProMotionTests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -145,6 +193,24 @@
 			productReference = 8E4A85D5251A37600077CDAC /* AirPodsProMotion.app */;
 			productType = "com.apple.product-type.application";
 		};
+		DA400001000000000000DD00 /* AirPodsProMotionTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DA400009000000000000DD00 /* Build configuration list for PBXNativeTarget "AirPodsProMotionTests" */;
+			buildPhases = (
+				DA400004000000000000DD00 /* Sources */,
+				DA400005000000000000DD00 /* Frameworks */,
+				DA400006000000000000DD00 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DA400008000000000000DD00 /* PBXTargetDependency */,
+			);
+			name = AirPodsProMotionTests;
+			productName = AirPodsProMotionTests;
+			productReference = DA400002000000000000DD00 /* AirPodsProMotionTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -156,6 +222,10 @@
 				TargetAttributes = {
 					8E4A85D4251A37600077CDAC = {
 						CreatedOnToolsVersion = 12.0;
+					};
+					DA400001000000000000DD00 = {
+						CreatedOnToolsVersion = 12.0;
+						TestTargetID = 8E4A85D4251A37600077CDAC;
 					};
 				};
 			};
@@ -173,6 +243,7 @@
 			projectRoot = "";
 			targets = (
 				8E4A85D4251A37600077CDAC /* AirPodsProMotion */,
+				DA400001000000000000DD00 /* AirPodsProMotionTests */,
 			);
 		};
 /* End PBXProject section */
@@ -188,6 +259,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		DA400006000000000000DD00 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -196,6 +274,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				DA220006000000000000BB00 /* StretchMission.swift in Sources */,
+				DA220012000000000000BB00 /* NapTime.swift in Sources */,
+				DA220011000000000000BB00 /* MovementDetector.swift in Sources */,
+				DA220010000000000000BB00 /* NodDetector.swift in Sources */,
 				DA220008000000000000BB00 /* AlarmService.swift in Sources */,
 				DA220007000000000000BB00 /* AirPodsInterface.swift in Sources */,
 				DA22000100000000000000BB /* DailyPodTheme.swift in Sources */,
@@ -215,6 +296,17 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		DA400004000000000000DD00 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA420000000000000000FF00 /* NodDetectorTests.swift in Sources */,
+				DA420001000000000000FF00 /* MovementDetectorTests.swift in Sources */,
+				DA420002000000000000FF00 /* StretchMissionTests.swift in Sources */,
+				DA420003000000000000FF00 /* NapTimeTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXVariantGroup section */
@@ -227,6 +319,14 @@
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
+
+/* Begin PBXTargetDependency section */
+		DA400008000000000000DD00 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8E4A85D4251A37600077CDAC /* AirPodsProMotion */;
+			targetProxy = DA400007000000000000DD00 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		8E4A85E7251A37610077CDAC /* Debug */ = {
@@ -383,6 +483,48 @@
 			};
 			name = Release;
 		};
+		DA40000A000000000000DD00 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = KBQ4H872BP;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.woowoong.airpodstest.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/AirPodsProMotion.app/AirPodsProMotion";
+			};
+			name = Debug;
+		};
+		DA40000B000000000000DD00 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = KBQ4H872BP;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.woowoong.airpodstest.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/AirPodsProMotion.app/AirPodsProMotion";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -400,6 +542,15 @@
 			buildConfigurations = (
 				8E4A85EA251A37610077CDAC /* Debug */,
 				8E4A85EB251A37610077CDAC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DA400009000000000000DD00 /* Build configuration list for PBXNativeTarget "AirPodsProMotionTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DA40000A000000000000DD00 /* Debug */,
+				DA40000B000000000000DD00 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

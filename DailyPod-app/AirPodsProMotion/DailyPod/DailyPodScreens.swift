@@ -245,8 +245,7 @@ struct NapView: View {
 
     /// 입력이 비었거나 범위를 벗어나면 1~60분으로 맞춘다
     private func commitText() {
-        let v = Int(text) ?? DailyPodRules.napRange.lowerBound
-        store.napMinutes = min(max(v, DailyPodRules.napRange.lowerBound), DailyPodRules.napRange.upperBound)
+        store.napMinutes = NapTime.clamp(text: text)
         text = "\(store.napMinutes)"
     }
 
