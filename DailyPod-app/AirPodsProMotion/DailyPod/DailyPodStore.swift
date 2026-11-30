@@ -17,8 +17,9 @@ import AlarmKit
 
 enum DailyPodRules {
     /// 졸음 판정: 최근 `nodWindow` 안에 꾸벅임 `nodLimit`회 (중간발표·기존 데모 기준)
-    static let nodWindow: TimeInterval = 2 * 60
-    static let nodLimit = 4
+    /// 사용자가 설정 탭에서 바꿀 수 있다 (`DPSettings`)
+    static var nodWindow: TimeInterval { TimeInterval(DPSettings.nodWindowMinutes * 60) }
+    static var nodLimit: Int { DPSettings.nodLimit }
 
     static let calibrationSeconds: TimeInterval = 3
     static let alert1Seconds: TimeInterval = 10

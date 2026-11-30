@@ -31,6 +31,9 @@ struct DailyPodRootView: View {
             Tab("쪽잠", systemImage: "moon", value: 1) {
                 screen { NapView(store: store) }
             }
+            Tab("설정", systemImage: "slider.horizontal.3", value: 2) {
+                screen { SettingsView() }
+            }
         }
         .overlay { AirPodsWarning(store: store) }
         .tint(.white)

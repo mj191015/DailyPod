@@ -35,6 +35,7 @@
 		DA420002000000000000FF00 /* StretchMissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA410002000000000000EE00 /* StretchMissionTests.swift */; };
 		DA420003000000000000FF00 /* NapTimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA410003000000000000EE00 /* NapTimeTests.swift */; };
 		DA220020000000000000BB00 /* DailyPodIntro.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110020000000000000AA00 /* DailyPodIntro.swift */; };
+		DA220021000000000000BB00 /* DailyPodSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110021000000000000AA00 /* DailyPodSettings.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -79,6 +80,7 @@
 		DA410002000000000000EE00 /* StretchMissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StretchMissionTests.swift; sourceTree = "<group>"; };
 		DA410003000000000000EE00 /* NapTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapTimeTests.swift; sourceTree = "<group>"; };
 		DA110020000000000000AA00 /* DailyPodIntro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyPodIntro.swift; sourceTree = "<group>"; };
+		DA110021000000000000AA00 /* DailyPodSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyPodSettings.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -154,6 +156,7 @@
 				DA11000400000000000000AA /* DailyPodFullScreens.swift */,
 				DA11000500000000000000AA /* DailyPodRootView.swift */,
 				DA110006000000000000AA00 /* StretchMission.swift */,
+				DA110021000000000000AA00 /* DailyPodSettings.swift */,
 				DA110020000000000000AA00 /* DailyPodIntro.swift */,
 				DA110012000000000000AA00 /* NapTime.swift */,
 				DA110011000000000000AA00 /* MovementDetector.swift */,
@@ -277,6 +280,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DA220006000000000000BB00 /* StretchMission.swift in Sources */,
+				DA220021000000000000BB00 /* DailyPodSettings.swift in Sources */,
 				DA220020000000000000BB00 /* DailyPodIntro.swift in Sources */,
 				DA220012000000000000BB00 /* NapTime.swift in Sources */,
 				DA220011000000000000BB00 /* MovementDetector.swift in Sources */,
