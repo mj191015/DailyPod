@@ -28,12 +28,14 @@
 		DA220009000000000000BB00 /* silence.caf in Resources */ = {isa = PBXBuildFile; fileRef = DA110009000000000000AA00 /* silence.caf */; };
 		DA220006000000000000BB00 /* StretchMission.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110006000000000000AA00 /* StretchMission.swift */; };
 		DA220010000000000000BB00 /* NodDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110010000000000000AA00 /* NodDetector.swift */; };
+		DA220099000000000000BB00 /* DailyPodSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110099000000000000AA00 /* DailyPodSession.swift */; };
 		DA220011000000000000BB00 /* MovementDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110011000000000000AA00 /* MovementDetector.swift */; };
 		DA220012000000000000BB00 /* NapTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110012000000000000AA00 /* NapTime.swift */; };
 		DA420000000000000000FF00 /* NodDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA410000000000000000EE00 /* NodDetectorTests.swift */; };
 		DA420001000000000000FF00 /* MovementDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA410001000000000000EE00 /* MovementDetectorTests.swift */; };
 		DA420002000000000000FF00 /* StretchMissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA410002000000000000EE00 /* StretchMissionTests.swift */; };
 		DA420003000000000000FF00 /* NapTimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA410003000000000000EE00 /* NapTimeTests.swift */; };
+		DA420099000000000000FF00 /* DailyPodSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA410099000000000000EE00 /* DailyPodSessionTests.swift */; };
 		DA220020000000000000BB00 /* DailyPodIntro.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110020000000000000AA00 /* DailyPodIntro.swift */; };
 		DA220021000000000000BB00 /* DailyPodSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA110021000000000000AA00 /* DailyPodSettings.swift */; };
 /* End PBXBuildFile section */
@@ -72,6 +74,7 @@
 		DA110009000000000000AA00 /* silence.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = silence.caf; sourceTree = "<group>"; };
 		DA110006000000000000AA00 /* StretchMission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StretchMission.swift; sourceTree = "<group>"; };
 		DA110010000000000000AA00 /* NodDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodDetector.swift; sourceTree = "<group>"; };
+		DA110099000000000000AA00 /* DailyPodSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyPodSession.swift; sourceTree = "<group>"; };
 		DA110011000000000000AA00 /* MovementDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementDetector.swift; sourceTree = "<group>"; };
 		DA110012000000000000AA00 /* NapTime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapTime.swift; sourceTree = "<group>"; };
 		DA400002000000000000DD00 /* AirPodsProMotionTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AirPodsProMotionTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -79,6 +82,7 @@
 		DA410001000000000000EE00 /* MovementDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementDetectorTests.swift; sourceTree = "<group>"; };
 		DA410002000000000000EE00 /* StretchMissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StretchMissionTests.swift; sourceTree = "<group>"; };
 		DA410003000000000000EE00 /* NapTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NapTimeTests.swift; sourceTree = "<group>"; };
+		DA410099000000000000EE00 /* DailyPodSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyPodSessionTests.swift; sourceTree = "<group>"; };
 		DA110020000000000000AA00 /* DailyPodIntro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyPodIntro.swift; sourceTree = "<group>"; };
 		DA110021000000000000AA00 /* DailyPodSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyPodSettings.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -161,6 +165,7 @@
 				DA110012000000000000AA00 /* NapTime.swift */,
 				DA110011000000000000AA00 /* MovementDetector.swift */,
 				DA110010000000000000AA00 /* NodDetector.swift */,
+				DA110099000000000000AA00 /* DailyPodSession.swift */,
 				DA110009000000000000AA00 /* silence.caf */,
 				DA110008000000000000AA00 /* AlarmService.swift */,
 				DA110007000000000000AA00 /* AirPodsInterface.swift */,
@@ -175,6 +180,7 @@
 				DA410001000000000000EE00 /* MovementDetectorTests.swift */,
 				DA410002000000000000EE00 /* StretchMissionTests.swift */,
 				DA410003000000000000EE00 /* NapTimeTests.swift */,
+				DA410099000000000000EE00 /* DailyPodSessionTests.swift */,
 			);
 			path = AirPodsProMotionTests;
 			sourceTree = "<group>";
@@ -285,6 +291,7 @@
 				DA220012000000000000BB00 /* NapTime.swift in Sources */,
 				DA220011000000000000BB00 /* MovementDetector.swift in Sources */,
 				DA220010000000000000BB00 /* NodDetector.swift in Sources */,
+				DA220099000000000000BB00 /* DailyPodSession.swift in Sources */,
 				DA220008000000000000BB00 /* AlarmService.swift in Sources */,
 				DA220007000000000000BB00 /* AirPodsInterface.swift in Sources */,
 				DA22000100000000000000BB /* DailyPodTheme.swift in Sources */,
@@ -312,6 +319,7 @@
 				DA420001000000000000FF00 /* MovementDetectorTests.swift in Sources */,
 				DA420002000000000000FF00 /* StretchMissionTests.swift in Sources */,
 				DA420003000000000000FF00 /* NapTimeTests.swift in Sources */,
+				DA420099000000000000FF00 /* DailyPodSessionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

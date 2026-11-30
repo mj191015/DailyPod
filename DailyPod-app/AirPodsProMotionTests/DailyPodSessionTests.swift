@@ -1,0 +1,293 @@
+//
+//  DailyPodSessionTests.swift
+//  단위 테스트 대상: AirPodsProMotion/DailyPod/DailyPodSession.swift
+//  입력(센서 값, 시간 경과, 조작, 연결 변화)을 넣고 상태와 해야 할 일(effect)을 확인한다.
+//  실제로 기다리지 않고 시각을 직접 넣는다.
+//
+
+import XCTest
+@testable import AirPodsProMotion
+
+/// 가짜 시계로 세션을 움직인다
+private final class Driver {
+    var time = Date(timeIntervalSinceReferenceDate: 1_000_000)
+    let session: DailyPodSession
+    /// 지금까지 나온 effect
+    var effects: [DailyPodEffect] = []
+
+    init() {
+        var config = DailyPodConfig.current
+        config.nodWindow = 120
+        config.nodLimit = 4
+        config.stillLimit = 600
+        config.extraDetection = 900
+        let fixed = config
+        session = DailyPodSession(config: { fixed })
+        _ = session.tick(at: time)
+    }
+
+    func take() -> [DailyPodEffect] {
+        defer { effects = [] }
+        return effects
+    }
+
+    /// `seconds` 동안 0.1초마다 센서 값과 tick을 넣는다
+    func run(_ seconds: Double, pitch: Double = 0, roll: Double = 0, acceleration: Double = 0, sensor: Bool = true) {
+        for _ in 0..<Int((seconds * 10).rounded()) {
+            time += 0.1
+            if sensor { send(pitch: pitch, roll: roll, acceleration: acceleration) }
+            effects += session.tick(at: time)
+        }
+    }
+
+    func send(pitch: Double, roll: Double = 0, acceleration: Double = 0) {
+        let data = SensorData(pitch: pitch, roll: roll, yaw: 0, acceleration: acceleration, timestamp: time)
+        effects += session.sensor(data, at: time)
+    }
+
+    /// 정면(0도)으로 보정까지 마친다
+    func startMonitoring() {
+        effects += session.start(at: time)
+        run(3.2)
+        effects = []
+    }
+
+    /// 앞으로 숙였다 돌아오기. 숙이는 방향의 pitch 부호는 음수다
+    func nod(_ count: Int = 1) {
+        for _ in 0..<count {
+            run(0.1, pitch: -25)
+            run(0.1)
+        }
+    }
+
+    /// 꾸벅임 4회 → 알림음 시작 → 1차 알림
+    func reachAlert() {
+        startMonitoring()
+        nod(4)
+        effects += session.alarmSoundBegan(at: time)
+        effects = []
+    }
+}
+
+final class DailyPodSessionTests: XCTestCase {
+
+    // MARK: 모니터링
+
+    func test_시작하면_모니터링이고_3초_동안_보정한다() {
+        let d = Driver()
+        d.effects += d.session.start(at: d.time)
+        XCTAssertEqual(d.session.phase, .monitoring)
+        XCTAssertTrue(d.session.isCalibrating)
+        d.run(3.2)
+        XCTAssertFalse(d.session.isCalibrating)
+    }
+
+    func test_보정한_자세를_기준으로_꾸벅임을_센다() {
+        let d = Driver()
+        _ = d.session.start(at: d.time)
+        d.run(3.2, pitch: -30)                  // 30도 숙인 자세가 정면
+        d.run(0.1, pitch: -55)
+        d.run(0.1, pitch: -30)
+        XCTAssertEqual(d.session.nodCount, 1)
+    }
+
+    func test_네_번_꾸벅이면_알람을_울리고_알림음이_시작되면_1차_알림() {
+        let d = Driver()
+        d.startMonitoring()
+        d.nod(3)
+        XCTAssertEqual(d.take(), [])
+        d.nod()
+        XCTAssertEqual(d.take(), [.ringAlarmNow])
+        XCTAssertEqual(d.session.phase, .monitoring)    // 소리가 시작되기 전까지
+        _ = d.session.alarmSoundBegan(at: d.time)
+        XCTAssertEqual(d.session.phase, .alert1)
+        XCTAssertEqual(d.session.alert1Remaining, 10, accuracy: 0.2)
+    }
+
+    func test_2분이_지난_꾸벅임은_세지_않는다() {
+        let d = Driver()
+        d.startMonitoring()
+        d.nod(3)
+        d.run(121)
+        d.nod()
+        XCTAssertEqual(d.session.nodCount, 1)
+        XCTAssertEqual(d.take(), [])
+    }
+
+    // MARK: 1차 알림 → 추가 탐지 / 미션
+
+    func test_알림을_끄면_추가_탐지() {
+        let d = Driver()
+        d.reachAlert()
+        XCTAssertEqual(d.session.dismissAlert(at: d.time), [.stopAlarm])
+        XCTAssertEqual(d.session.phase, .extraDetection)
+        XCTAssertEqual(d.session.nodCount, 0)
+        XCTAssertEqual(d.session.extraRemaining, 900, accuracy: 0.2)
+    }
+
+    func test_알림을_끄지_않으면_10초_뒤_안내_3초_뒤_미션() {
+        let d = Driver()
+        d.reachAlert()
+        d.run(10.1)
+        XCTAssertEqual(d.session.phase, .gap)
+        XCTAssertEqual(d.take(), [.stopAlarm])
+        d.run(3.1)
+        XCTAssertEqual(d.session.phase, .mission)
+        XCTAssertEqual(d.take(), [.stopAlarm, .playMissionMusic])
+    }
+
+    func test_추가_탐지_중_다시_네_번_꾸벅이면_바로_미션() {
+        let d = Driver()
+        d.reachAlert()
+        _ = d.session.dismissAlert(at: d.time)
+        d.nod(4)
+        XCTAssertEqual(d.session.phase, .mission)
+        XCTAssertEqual(d.take(), [.stopAlarm, .playMissionMusic])
+    }
+
+    func test_추가_탐지_중_10분_움직임이_없으면_미션() {
+        let d = Driver()
+        d.reachAlert()
+        _ = d.session.dismissAlert(at: d.time)
+        d.run(599)
+        XCTAssertEqual(d.session.phase, .extraDetection)
+        d.run(2)
+        XCTAssertEqual(d.session.phase, .mission)
+    }
+
+    func test_움직이면_미동_시간이_초기화되고_15분_뒤_모니터링() {
+        let d = Driver()
+        d.reachAlert()
+        _ = d.session.dismissAlert(at: d.time)
+        d.run(500)
+        d.run(0.1, acceleration: 0.2)
+        XCTAssertLessThan(d.session.stillSeconds, 1)
+        d.run(401)
+        XCTAssertEqual(d.session.phase, .monitoring)
+        XCTAssertEqual(d.session.stillSeconds, 0)
+    }
+
+    func test_시스템_알람을_끄면_X와_같다() {
+        let d = Driver()
+        d.startMonitoring()
+        d.nod(4)                                          // 알림음 시작 신호 전
+        _ = d.session.systemAlarmDismissed(at: d.time)
+        XCTAssertEqual(d.session.phase, .extraDetection)
+    }
+
+    // MARK: 미션
+
+    func test_미션_4단계를_마치면_완료하고_이어가기를_누르면_모니터링() {
+        let d = Driver()
+        d.reachAlert()
+        d.run(13.3)
+        XCTAssertEqual(d.session.phase, .mission)
+        _ = d.take()
+        for (roll, seconds) in [(28.6, 3.3), (0.0, 1.8), (-28.6, 3.3), (0.0, 1.8)] {
+            d.run(seconds, roll: roll)
+        }
+        XCTAssertEqual(d.session.phase, .missionDone)
+        XCTAssertEqual(d.take(), [.stopAlarm])
+        _ = d.session.finishMission(at: d.time)
+        XCTAssertEqual(d.session.phase, .monitoring)
+        XCTAssertEqual(d.session.nodCount, 0)
+    }
+
+    func test_목표_자세를_벗어나면_그_단계는_처음부터() {
+        let d = Driver()
+        d.reachAlert()
+        d.run(13.3)
+        d.run(2, roll: 28.6)
+        XCTAssertGreaterThan(d.session.missionStepProgress, 1.5)
+        d.run(0.2)
+        XCTAssertEqual(d.session.missionStepProgress, 0)
+        XCTAssertEqual(d.session.missionStepIndex, 0)
+    }
+
+    // MARK: 쪽잠
+
+    func test_쪽잠은_알람을_예약하고_끝나면_1차_알림() {
+        let d = Driver()
+        d.startMonitoring()
+        XCTAssertEqual(d.session.startNap(minutes: 1, alarmAuthorized: true, at: d.time), [.scheduleNapAlarm(60)])
+        XCTAssertEqual(d.session.phase, .napping)
+        d.run(60)
+        _ = d.session.alarmSoundBegan(at: d.time)
+        XCTAssertEqual(d.session.phase, .alert1)
+    }
+
+    func test_알람_신호가_오지_않으면_6초_뒤_화면을_넘긴다() {
+        let d = Driver()
+        d.startMonitoring()
+        _ = d.session.startNap(minutes: 1, alarmAuthorized: true, at: d.time)
+        d.run(65.5)
+        XCTAssertEqual(d.session.phase, .napping)
+        d.run(1)
+        XCTAssertEqual(d.session.phase, .alert1)
+    }
+
+    func test_알람_권한이_없으면_쪽잠이_끝날_때_바로_울린다() {
+        let d = Driver()
+        d.startMonitoring()
+        XCTAssertEqual(d.session.startNap(minutes: 1, alarmAuthorized: false, at: d.time), [.stopAlarm])
+        d.run(60.2)
+        XCTAssertEqual(d.take(), [.ringAlarmNow])
+    }
+
+    func test_쪽잠_중에는_꾸벅임을_세지_않고_취소하면_모니터링() {
+        let d = Driver()
+        d.startMonitoring()
+        d.nod(2)
+        _ = d.session.startNap(minutes: 10, alarmAuthorized: true, at: d.time)
+        d.nod(4)
+        XCTAssertEqual(d.session.nodCount, 0)
+        XCTAssertEqual(d.session.cancelNap(), [.stopAlarm])
+        XCTAssertEqual(d.session.phase, .monitoring)
+    }
+
+    func test_추가_탐지_중에는_쪽잠을_시작할_수_없다() {
+        let d = Driver()
+        d.reachAlert()
+        _ = d.session.dismissAlert(at: d.time)
+        XCTAssertEqual(d.session.startNap(minutes: 10, alarmAuthorized: true, at: d.time), [])
+        XCTAssertEqual(d.session.phase, .extraDetection)
+    }
+
+    // MARK: 연결 끊김 / 중지
+
+    func test_센서_값이_2초_넘게_끊기면_경고하고_다시_오면_지우고_보정한다() {
+        let d = Driver()
+        d.startMonitoring()
+        d.run(2.2, sensor: false)
+        XCTAssertTrue(d.session.airPodsDisconnected)
+        XCTAssertEqual(d.take(), [.showDisconnectWarning])
+        d.run(0.2)
+        XCTAssertFalse(d.session.airPodsDisconnected)
+        XCTAssertTrue(d.session.isCalibrating)
+        XCTAssertEqual(d.take(), [.clearDisconnectWarning])
+    }
+
+    func test_해제_알림을_받으면_한_번만_경고하고_다시_연결되면_지운다() {
+        let d = Driver()
+        d.startMonitoring()
+        XCTAssertEqual(d.session.connectionChanged(false, at: d.time), [.showDisconnectWarning])
+        XCTAssertEqual(d.session.connectionChanged(false, at: d.time), [])
+        XCTAssertEqual(d.session.connectionChanged(true, at: d.time), [.clearDisconnectWarning])
+        XCTAssertFalse(d.session.airPodsDisconnected)
+    }
+
+    func test_시작_전에는_연결_변화를_무시한다() {
+        let d = Driver()
+        XCTAssertEqual(d.session.connectionChanged(false, at: d.time), [])
+        XCTAssertFalse(d.session.airPodsDisconnected)
+    }
+
+    func test_중지하면_대기_상태() {
+        let d = Driver()
+        d.startMonitoring()
+        d.nod(2)
+        XCTAssertEqual(d.session.stop(), [.clearDisconnectWarning, .stopAlarm])
+        XCTAssertEqual(d.session.phase, .idle)
+        XCTAssertEqual(d.session.nodCount, 0)
+    }
+}

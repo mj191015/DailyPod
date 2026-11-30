@@ -2,8 +2,8 @@
 //  DailyPodStore.swift
 //  AirPodsProMotion
 //
-//  DailyPod 규칙 상수, 상태 머신, 권한.
-//  센서 감지(꾸벅임·정면 보정·DTW)는 아직 연결하지 않았고, 화면은 이 상태 값에 바인딩된다.
+//  DailyPod 규칙 상수, 권한, 그리고 화면과 시스템을 잇는 스토어.
+//  상태 전환 규칙은 `DailyPodSession`에 있다.
 //
 
 import SwiftUI
@@ -197,115 +197,71 @@ final class PermissionCenter: NSObject, CLLocationManagerDelegate {
 
 // MARK: - 스토어
 
+/// 화면과 시스템(센서·알람·알림·타이머)을 `DailyPodSession`의 상태 전환 규칙에 연결한다
 @MainActor
 @Observable
 final class DailyPodStore {
     let permissions = PermissionCenter()
+    private let session = DailyPodSession()
 
-    var phase: DailyPodPhase = .idle
     var selectedTab = 0
-    var now = Date()
-
     var napMinutes = DailyPodRules.napDefault
-
-    // 모니터링
-    private(set) var calibrationEnd = Date()
-    private(set) var monitoringStart = Date()
-    private(set) var nodTimes: [Date] = []
-
-    // 쪽잠
-    private(set) var napEnd = Date()
-
-    // 1차 알림
-    private(set) var alert1End = Date()
-    private(set) var gapEnd = Date()
-
-    // 추가 탐지
-    private(set) var extraEnd = Date()
-    private(set) var stillSeconds: TimeInterval = 0
-
-    // 미션
-    private(set) var missionStepIndex = 0
-    private(set) var missionStepProgress: TimeInterval = 0
-    private(set) var missionRoll: Double = 0
 
     // 센서
     let airPods = AirPodsInterface()
     @ObservationIgnored private let alarm = AlarmService()
-    /// 모니터링 중 AirPods 연결이 끊긴 상태
-    private(set) var airPodsDisconnected = false
-    @ObservationIgnored private var lastSampleAt = Date.distantPast
-    @ObservationIgnored private var napAlarmScheduled = false
-    /// 알람은 울렸지만 아직 소리가 시작되지 않은 짧은 준비 구간. 소리가 시작될 때부터 1차 알림 10초를 센다
-    @ObservationIgnored private var alertPending = false
-    @ObservationIgnored private var baselinePitch = 0.0
-    @ObservationIgnored private var baselineRoll = 0.0
-    @ObservationIgnored private var calibrationSamples: [(pitch: Double, roll: Double)] = []
-    @ObservationIgnored private var excursionStart: [Date?] = [nil, nil, nil, nil]
-    @ObservationIgnored private var excursionPeak = [0.0, 0.0, 0.0, 0.0]
-    @ObservationIgnored private var nodDetector = NodDetector()
-    @ObservationIgnored private var movementDetector = MovementDetector()
-    @ObservationIgnored private var missionLastSample: Date?
 
     @ObservationIgnored private var tickTask: Task<Void, Never>?
     @ObservationIgnored private var keepAlive: CLLocationManager?
 
     init() {
-        alarm.onDismissed = { [weak self] in self?.systemAlarmDismissed() }
-        alarm.onAlertBegan = { [weak self] in self?.alertSoundBegan() }
+        alarm.onDismissed = { [weak self] in
+            guard let self else { return }
+            perform(session.systemAlarmDismissed(at: Date()))
+        }
+        alarm.onAlertBegan = { [weak self] in
+            guard let self else { return }
+            perform(session.alarmSoundBegan(at: Date()))
+        }
         #if DEBUG
-        // 화면 확인용: `-dp-mission` 실행 인자를 주면 스트레칭 미션 화면을 바로 띄운다 (앱 UI에는 노출 안 됨)
-        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-dp-screen"),
-           i + 1 < ProcessInfo.processInfo.arguments.count {
-            monitoringStart = Date().addingTimeInterval(-754)
-            calibrationEnd = monitoringStart
-            switch ProcessInfo.processInfo.arguments[i + 1] {
-            case "monitor": phase = .monitoring; nodTimes = [Date(), Date()]
-            case "extra": phase = .extraDetection; extraEnd = Date().addingTimeInterval(640); stillSeconds = 215; nodTimes = [Date()]
-            case "alert": phase = .alert1; alert1End = Date().addingTimeInterval(7)
-            case "gap": phase = .gap; gapEnd = Date().addingTimeInterval(2)
-            case "nap": phase = .napping; napMinutes = 20; napEnd = Date().addingTimeInterval(14 * 60 + 12)
-            case "done": phase = .missionDone
-            default: break
-            }
+        // 화면 확인용: `-dp-screen <이름>` 또는 `-dp-mission` 실행 인자 (앱 UI에는 노출 안 됨)
+        let arguments = ProcessInfo.processInfo.arguments
+        if let i = arguments.firstIndex(of: "-dp-screen"), i + 1 < arguments.count {
+            session.ignoresSensorSilence = true
+            if arguments[i + 1] == "nap" { napMinutes = 20 }
+            session.loadPreview(arguments[i + 1])
         }
-        if ProcessInfo.processInfo.arguments.contains("-dp-mission") {
-            monitoringStart = Date()
-            missionStepIndex = 0
-            missionStepProgress = 1.2
-            missionRoll = 14
-            phase = .mission
-        }
+        if arguments.contains("-dp-mission") { session.loadPreview("mission") }
         #endif
         tickTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
-                self?.tick()
+                guard let self else { continue }
+                perform(session.tick(at: Date()))
             }
         }
     }
 
-    // MARK: 파생 값
+    // MARK: 화면이 읽는 값
 
-    var nodCount: Int {
-        NodWindow.count(nodTimes, at: now, window: DailyPodRules.nodWindow)
-    }
-
-    /// 모니터링 시작 직후 3초 동안 정면 기준을 자동으로 잡는 중인지
-    var isCalibrating: Bool { phase == .monitoring && now < calibrationEnd }
-    var calibrationSecondsLeft: Int { Int(max(0, calibrationEnd.timeIntervalSince(now)).rounded(.up)) }
-
-    var monitoringElapsed: TimeInterval { now.timeIntervalSince(monitoringStart) }
-    var napRemaining: TimeInterval { max(0, napEnd.timeIntervalSince(now)) }
-    var alert1Remaining: TimeInterval { max(0, alert1End.timeIntervalSince(now)) }
-    var gapRemaining: TimeInterval { max(0, gapEnd.timeIntervalSince(now)) }
-    var extraRemaining: TimeInterval { max(0, extraEnd.timeIntervalSince(now)) }
+    var phase: DailyPodPhase { session.phase }
+    var nodCount: Int { session.nodCount }
+    var isCalibrating: Bool { session.isCalibrating }
+    var calibrationSecondsLeft: Int { session.calibrationSecondsLeft }
+    var monitoringElapsed: TimeInterval { session.monitoringElapsed }
+    var napEnd: Date { session.napEnd }
+    var napRemaining: TimeInterval { session.napRemaining }
+    var alert1Remaining: TimeInterval { session.alert1Remaining }
+    var gapRemaining: TimeInterval { session.gapRemaining }
+    var extraRemaining: TimeInterval { session.extraRemaining }
+    var stillSeconds: TimeInterval { session.stillSeconds }
+    var missionStepIndex: Int { session.missionStepIndex }
+    var missionStepProgress: TimeInterval { session.missionStepProgress }
+    var missionRoll: Double { session.missionRoll }
+    var missionTargetRoll: Double { session.missionTargetRoll }
+    var airPodsDisconnected: Bool { session.airPodsDisconnected }
 
     var backgroundKeepAlive: Bool { keepAlive != nil && permissions.location == .granted }
-
-    var missionTargetRoll: Double {
-        missionStepIndex < DailyPodRules.missionSteps.count ? DailyPodRules.missionSteps[missionStepIndex].targetRoll : 0
-    }
 
     // MARK: 시작 / 종료
 
@@ -341,294 +297,65 @@ final class DailyPodStore {
     }
 
     func startMonitoring() {
-        monitoringStart = Date()
-        calibrationEnd = monitoringStart.addingTimeInterval(DailyPodRules.calibrationSeconds)
-        nodTimes = []
-        stillSeconds = 0
-        calibrationSamples = []
-        nodDetector.reset()
-        movementDetector.reset()
-        phase = .monitoring
+        perform(session.start(at: Date()))
         startKeepAlive()
-        airPodsDisconnected = false
-        lastSampleAt = Date()   // 시작 직후 몇 초는 센서가 들어오길 기다려 준다
-        airPods.onConnectionChange = { [weak self] connected in self?.airPodsConnectionChanged(connected) }
-        airPods.start { [weak self] data in self?.handleSensor(data) }
+        airPods.onConnectionChange = { [weak self] connected in
+            guard let self else { return }
+            perform(session.connectionChanged(connected, at: Date()))
+        }
+        airPods.start { [weak self] data in
+            guard let self else { return }
+            perform(session.sensor(data, at: Date()))
+        }
         alarm.startStandby()
     }
 
     func stopMonitoring() {
-        airPodsDisconnected = false
         airPods.onConnectionChange = nil
-        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["dp.airpods"])
-        nodTimes = []
-        phase = .idle
-        alertPending = false
-        napAlarmScheduled = false
-        alarm.stop()
+        perform(session.stop())
         alarm.stopStandby()
         airPods.stop()
         stopKeepAlive()
     }
 
-    // MARK: AirPods 연결 끊김
-
-    /// 시뮬레이터 화면 확인용 실행 인자(`-dp-screen`)가 있으면 센서 끊김 경고를 끈다
-    private static var previewMode: Bool {
-        #if DEBUG
-        ProcessInfo.processInfo.arguments.contains("-dp-screen")
-        #else
-        false
-        #endif
-    }
-
-    private func airPodsConnectionChanged(_ connected: Bool) {
-        guard phase != .idle else { return }
-        if !connected {
-            guard !airPodsDisconnected else { return }
-            airPodsDisconnected = true
-            let content = UNMutableNotificationContent()
-            content.title = "AirPods 신호가 끊겼어요"
-            content.body = "AirPods가 빠졌거나 연결이 끊긴 것 같아요. 끊긴 동안은 졸음을 감지하지 못해요."
-            content.sound = .default
-            content.interruptionLevel = .timeSensitive
-            UNUserNotificationCenter.current().add(
-                UNNotificationRequest(identifier: "dp.airpods", content: content, trigger: nil))
-        } else if airPodsDisconnected {
-            airPodsDisconnected = false
-            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["dp.airpods"])
-            // 다시 연결되면 정자세 기준을 새로 잡고 이어서 감지한다
-            calibrationEnd = Date().addingTimeInterval(DailyPodRules.calibrationSeconds)
-            calibrationSamples = []
-            nodDetector.reset()
-            movementDetector.reset()
-        }
-    }
-
-    // MARK: 센서 값 처리 (MonitoringController의 deliverSensorData / detectNod)
-
-    private func handleSensor(_ d: SensorData) {
-        lastSampleAt = Date()
-        if airPodsDisconnected { airPodsConnectionChanged(true) }
-        switch phase {
-        case .monitoring:
-            if isCalibrating {
-                calibrationSamples.append((d.pitch, d.roll))
-                baselinePitch = calibrationSamples.map(\.pitch).reduce(0, +) / Double(calibrationSamples.count)
-                baselineRoll = calibrationSamples.map(\.roll).reduce(0, +) / Double(calibrationSamples.count)
-                return
-            }
-            detectNod(d)
-        case .extraDetection:
-            detectNod(d)
-            detectMovement(d)
-        case .mission:
-            judgeMission(d)
-        default:
-            break   // 쪽잠·알림·안내 중에는 감지를 멈춘다
-        }
-    }
-
-    /// 정면 기준보다 `nodDegrees` 이상 기울었다가 `nodReturnDegrees` 안으로 돌아오면 1회.
-    /// 앞으로 숙이는 것뿐 아니라 뒤로 젖히거나 좌우로 떨어지는 것도 같은 방식으로 센다
-    private func detectNod(_ d: SensorData) {
-        let forward = (d.pitch - baselinePitch) * DailyPodRules.nodPitchSign
-        let roll = d.roll - baselineRoll
-        let tilts = [forward, -forward, roll, -roll]   // 앞, 뒤, 오른쪽, 왼쪽
-        #if DEBUG
-        logExcursions(tilts, d.timestamp)
-        #endif
-        if nodDetector.update(forward: forward, roll: roll) { registerNod() }
-    }
-
-    #if DEBUG
-    private static let directionNames = ["앞", "뒤", "오른쪽", "왼쪽"]
-
-    /// 튜닝용: 기준에서 8도 넘게 벗어났다 돌아온 움직임마다 방향, 최대 각도, 유지 시간을 콘솔에 남긴다
-    private func logExcursions(_ tilts: [Double], _ time: Date) {
-        for i in tilts.indices {
-            if tilts[i] >= DailyPodRules.nodReturnDegrees {
-                if excursionStart[i] == nil { excursionStart[i] = time; excursionPeak[i] = 0 }
-                excursionPeak[i] = max(excursionPeak[i], tilts[i])
-            } else if let start = excursionStart[i] {
-                let counted = excursionPeak[i] >= DailyPodRules.nodDegrees
-                print(String(format: "[TUNE] %@ 최대 %.0f° 유지 %.1fs %@",
-                             Self.directionNames[i], excursionPeak[i], time.timeIntervalSince(start),
-                             counted ? "→ 꾸벅임 집계" : "(기준 미달)"))
-                excursionStart[i] = nil
-            }
-        }
-    }
-    #endif
-
-    private func detectMovement(_ d: SensorData) {
-        if movementDetector.isMoving(pitch: d.pitch, acceleration: d.acceleration) {
-            registerMovement()
-        }
-    }
-
-    /// 목표 roll 근처에서 자세를 유지한 시간만큼 단계 진행도를 올린다. 벗어나면 그 단계는 처음부터
-    private func judgeMission(_ d: SensorData) {
-        guard missionStepIndex < DailyPodRules.missionSteps.count else { return }
-        let roll = (d.roll - baselineRoll) * DailyPodRules.missionRollSign
-        let step = DailyPodRules.missionSteps[missionStepIndex]
-        let ok = abs(roll - step.targetRoll) <= DailyPodRules.missionToleranceDegrees
-        let dt = max(0, min(0.2, d.timestamp.timeIntervalSince(missionLastSample ?? d.timestamp)))
-        missionLastSample = d.timestamp
-        updateMission(roll: roll, stepProgress: ok ? missionStepProgress + dt : 0)
-    }
-
-    /// 잠금·홈 화면에서 시스템 알람을 끈 경우 = 앱의 X 버튼과 같다
-    private func systemAlarmDismissed() {
-        if alertPending || phase == .napping { alertSoundBegan() }
-        dismissAlert1()
-    }
-
-    /// 알림음이 실제로 시작된 순간 1차 알림 화면과 10초 카운트다운을 시작한다
-    private func alertSoundBegan() {
-        guard phase == .monitoring || phase == .extraDetection || phase == .napping else { return }
-        alertPending = false
-        napAlarmScheduled = false
-        alert1End = Date().addingTimeInterval(DailyPodRules.alert1Seconds)
-        phase = .alert1
-    }
-
-    // MARK: 꾸벅임 / 미동
-
-    /// 센서 감지 로직이 꾸벅임 1회를 확정할 때 호출
-    func registerNod() {
-        guard !alertPending, phase == .monitoring || phase == .extraDetection else { return }
-        nodTimes.append(Date())
-        pruneNods()
-        if nodCount >= DailyPodRules.nodLimit {
-            phase == .extraDetection ? startMission() : startAlert1()
-        }
-    }
-
-    /// 센서 감지 로직이 움직임을 확인할 때 호출 (추가 탐지의 미동 시간 초기화)
-    func registerMovement() { stillSeconds = 0 }
-
-    private func pruneNods() {
-        nodTimes = NodWindow.recent(nodTimes, at: now, window: DailyPodRules.nodWindow)
-    }
-
-    // MARK: 쪽잠
+    // MARK: 사용자 조작
 
     func startNap() {
-        guard phase == .monitoring else { return }
-        nodTimes = []
-        napEnd = Date().addingTimeInterval(TimeInterval(napMinutes * 60))
         alarm.canPlayInBackground = permissions.location == .granted
-        alarm.ring(after: TimeInterval(napMinutes * 60))
-        napAlarmScheduled = alarm.isAuthorized
-        phase = .napping
+        perform(session.startNap(minutes: napMinutes, alarmAuthorized: alarm.isAuthorized, at: Date()))
     }
 
-    func cancelNap() {
-        guard phase == .napping else { return }
-        alarm.stop()
-        alertPending = false
-        napAlarmScheduled = false
-        phase = .monitoring
-    }
+    func cancelNap() { perform(session.cancelNap()) }
 
-    // MARK: 1차 알림 → 추가 탐지 / 미션
+    /// X 버튼
+    func dismissAlert1() { perform(session.dismissAlert(at: Date())) }
 
-    /// 알람을 울리고, 알림음이 시작되면 `alertSoundBegan`이 1차 알림 단계로 넘긴다
-    func startAlert1() {
-        guard !alertPending else { return }
-        alertPending = true
-        alarm.ringNow()
-    }
+    func finishMission() { perform(session.finishMission(at: Date())) }
 
-    /// X 버튼 또는 시스템 알람 끄기
-    func dismissAlert1() {
-        guard phase == .alert1 else { return }
-        alarm.stop()
-        nodTimes = []
-        stillSeconds = 0
-        extraEnd = Date().addingTimeInterval(DailyPodRules.extraDetectionSeconds)
-        phase = .extraDetection
-    }
+    // MARK: 세션이 요청한 일 실행
 
-    func startMission() {
-        alarm.stop()
-        alarm.playMissionMusic()
-        missionStepIndex = 0
-        missionStepProgress = 0
-        missionRoll = 0
-        missionLastSample = nil
-        phase = .mission
-    }
-
-    /// 센서 판정 로직이 단계 진행도를 갱신할 때 호출
-    func updateMission(roll: Double, stepProgress: TimeInterval) {
-        missionRoll = roll
-        missionStepProgress = stepProgress
-        if stepProgress >= DailyPodRules.missionSteps[missionStepIndex].seconds {
-            advanceMissionStep()
-        }
-    }
-
-    private func advanceMissionStep() {
-        missionStepProgress = 0
-        missionStepIndex += 1
-        if missionStepIndex >= DailyPodRules.missionSteps.count {
-            alarm.stop()   // 미션이 끝나면 음악도 바로 멈춘다
-            phase = .missionDone
-        }
-    }
-
-    func finishMission() {
-        nodTimes = []
-        stillSeconds = 0
-        monitoringStart = Date()
-        phase = .monitoring
-    }
-
-    // MARK: 시간 진행
-
-    private func tick() {
-        let previous = now
-        now = Date()
-        let dt = now.timeIntervalSince(previous)
-        // AirPods를 귀에서 빼면 연결 끊김 신호가 안 오고 센서 값만 끊긴다
-        if phase != .idle, !airPodsDisconnected, !Self.previewMode, now.timeIntervalSince(lastSampleAt) > 2 {
-            airPodsConnectionChanged(false)
-        }
-
-        switch phase {
-        case .monitoring:
-            pruneNods()
-        case .napping:
-            if now >= napEnd {
-                if !napAlarmScheduled {
-                    startAlert1()                       // 예약된 알람이 없으면 지금 울린다
-                } else if now >= napEnd.addingTimeInterval(6) {
-                    alertSoundBegan()                   // 알람 신호가 오지 않으면 화면이라도 넘긴다
-                }
+    private func perform(_ effects: [DailyPodEffect]) {
+        for effect in effects {
+            switch effect {
+            case .ringAlarmNow: alarm.ringNow()
+            case .scheduleNapAlarm(let seconds): alarm.ring(after: seconds)
+            case .stopAlarm: alarm.stop()
+            case .playMissionMusic: alarm.playMissionMusic()
+            case .showDisconnectWarning: showDisconnectNotification()
+            case .clearDisconnectWarning:
+                UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["dp.airpods"])
             }
-        case .alert1:
-            if now >= alert1End {
-                alarm.stop()   // 1차 알림 10초가 끝나면 알림음도 멈춘다
-                gapEnd = now.addingTimeInterval(DailyPodRules.gapSeconds)
-                phase = .gap
-            }
-        case .gap:
-            if now >= gapEnd { startMission() }
-        case .extraDetection:
-            pruneNods()
-            stillSeconds += dt
-            if stillSeconds >= DailyPodRules.stillLimitSeconds {
-                startMission()
-            } else if now >= extraEnd {
-                nodTimes = []
-                stillSeconds = 0
-                phase = .monitoring
-            }
-        default:
-            break
         }
+    }
+
+    private func showDisconnectNotification() {
+        let content = UNMutableNotificationContent()
+        content.title = "AirPods 신호가 끊겼어요"
+        content.body = "AirPods가 빠졌거나 연결이 끊긴 것 같아요. 끊긴 동안은 졸음을 감지하지 못해요."
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: "dp.airpods", content: content, trigger: nil))
     }
 
     // MARK: 화면 꺼도 감지 (위치 사용)
