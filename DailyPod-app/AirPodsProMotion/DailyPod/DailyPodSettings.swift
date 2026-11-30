@@ -162,6 +162,11 @@ struct SettingsView: View {
             if open {
                 DurationDial(title: title, value: value, range: range)
                     .padding(.horizontal, DP.Space.l)
+                doneButton("\(title) 설정 완료") {
+                    withAnimation(.easeInOut(duration: 0.2)) { openDial = nil }
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, DP.Space.l)
             }
             if showDivider { divider }
         }
@@ -187,17 +192,23 @@ struct SettingsView: View {
                     .onChange(of: limitFocused) { _, focused in
                         if focused { limitText = "" } else { commitLimit() }
                     }
-                    .toolbar {
-                        ToolbarItemGroup(placement: .keyboard) {
-                            Spacer()
-                            Button("완료") { limitFocused = false }
-                        }
-                    }
                 Text("번").font(.body).foregroundStyle(DP.textSecondary)
+                if limitFocused {
+                    // 숫자 키보드에는 완료 키가 없어서 줄 안에 둔다
+                    doneButton("횟수 입력 완료") { limitFocused = false }
+                        .padding(.leading, DP.Space.s)
+                }
             }
             .padding(.horizontal, DP.Space.l).frame(minHeight: 60)
             divider
         }
+    }
+
+    private func doneButton(_ label: String, action: @escaping () -> Void) -> some View {
+        Button("완료", action: action)
+            .font(.body.weight(.semibold)).foregroundStyle(DP.accent)
+            .frame(minWidth: 44, minHeight: 44)
+            .accessibilityLabel(label)
     }
 
     /// 입력이 비었거나 범위를 벗어나면 맞춘다
