@@ -28,30 +28,43 @@ enum DP {
     // 글자
     static let textPrimary = Color.white
     static let textSecondary = Color(hex: 0x8E8E93)
-    static let textTertiary = Color(hex: 0x636366)
+    static let textTertiary = Color(hex: 0x6C6C70)
 
     // 색은 의미가 있을 때만
     static let accent = Color(hex: 0x0A84FF)
     static let accentDeep = Color(hex: 0x0A84FF)
-    static let success = Color(hex: 0x30D158)
-    static let successBg = Color(hex: 0x30D158).opacity(0.15)
-    static let warning = Color(hex: 0xFF9F0A)
-    static let warningBg = Color(hex: 0xFF9F0A).opacity(0.15)
-    static let danger = Color(hex: 0xFF453A)
+    static let success = Color(hex: 0x63B87F)
+    static let successBg = Color(hex: 0x63B87F).opacity(0.15)
+    static let warning = Color(hex: 0xE8A33D)
+    static let warningBg = Color(hex: 0xE8A33D).opacity(0.15)
+    static let danger = Color(hex: 0xE5584F)
 
     // 1차 알림
-    static let alertRed = Color(hex: 0xD92D20)
-    static let alertGap = Color(hex: 0xC2410C)
+    static let alertRed = Color(hex: 0xB3261E)
+    static let alertGap = Color(hex: 0x8A4B1F)
 
     // 스트레칭 미션
     static let missionBg = Color(hex: 0x120D08)
     static let missionSurface = Color(hex: 0x1F1911)
     static let missionText = Color(hex: 0xF6F1E8)
     static let missionMuted = Color(hex: 0xA89A85)
-    static let missionAccent = Color(hex: 0xFFB347)
+    static let missionAccent = Color(hex: 0xE8B060)
     static let missionHead = Color(hex: 0xE9DCC6)
 
-    static let sideMargin: CGFloat = 20
+    static let sideMargin: CGFloat = 24
+
+    /// 모서리는 하나로 통일한다
+    static let radius: CGFloat = 12
+
+    /// 간격은 4pt 단위로만 쓴다
+    enum Space {
+        static let xs: CGFloat = 4
+        static let s: CGFloat = 8
+        static let m: CGFloat = 12
+        static let l: CGFloat = 16
+        static let xl: CGFloat = 24
+        static let xxl: CGFloat = 32
+    }
 }
 
 extension Font {
@@ -73,10 +86,10 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .semibold))
+            .font(.headline)
             .foregroundStyle(foreground)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: DP.radius, style: .continuous))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -87,10 +100,10 @@ struct SecondaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 17, weight: .semibold))
+            .font(.headline)
             .foregroundStyle(foreground)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(background, in: RoundedRectangle(cornerRadius: DP.radius, style: .continuous))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -99,7 +112,7 @@ struct SecondaryButtonStyle: ButtonStyle {
 
 struct CardModifier: ViewModifier {
     var fill: Color = DP.surface
-    var radius: CGFloat = 16
+    var radius: CGFloat = DP.radius
 
     func body(content: Content) -> some View {
         content
@@ -110,7 +123,7 @@ struct CardModifier: ViewModifier {
 }
 
 extension View {
-    func dpCard(fill: Color = DP.surface, radius: CGFloat = 16) -> some View {
+    func dpCard(fill: Color = DP.surface, radius: CGFloat = DP.radius) -> some View {
         modifier(CardModifier(fill: fill, radius: radius))
     }
 }
@@ -121,7 +134,7 @@ struct DPList<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content() }
-            .background(DP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(DP.surface, in: RoundedRectangle(cornerRadius: DP.radius, style: .continuous))
     }
 }
 
@@ -135,10 +148,10 @@ struct DPRow: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(tint).frame(width: 26)
-                Text(title).font(.system(size: 17)).foregroundStyle(DP.textPrimary)
+                Image(systemName: symbol).font(.body).foregroundStyle(tint).frame(width: 26)
+                Text(title).font(.body).foregroundStyle(DP.textPrimary)
                 Spacer()
-                if let detail { Text(detail).font(.system(size: 15)).foregroundStyle(DP.textSecondary) }
+                if let detail { Text(detail).font(.subheadline).foregroundStyle(DP.textSecondary) }
             }
             .padding(.horizontal, 16).frame(minHeight: 52)
             if !last { Rectangle().fill(DP.divider).frame(height: 0.5).padding(.leading, 56) }

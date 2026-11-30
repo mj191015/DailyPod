@@ -69,22 +69,22 @@ private struct AirPodsWarning: View {
         if store.airPodsDisconnected && store.phase != .idle {
             ZStack {
                 Color.black.opacity(0.75).ignoresSafeArea()
-                VStack(spacing: 20) {
+                VStack(spacing: DP.Space.l) {
                     Image(systemName: "airpodspro")
                         .font(.system(size: 72))
                     Text("AirPods를 착용해 주세요")
-                        .font(.system(size: 30, weight: .bold))
+                        .font(.title.bold())
                         .multilineTextAlignment(.center)
                     Text("AirPods가 빠졌거나 연결이 끊겨서\n지금은 졸음을 감지하지 못해요")
-                        .font(.system(size: 18))
+                        .font(.body)
                         .multilineTextAlignment(.center)
                         .opacity(0.9)
                 }
                 .foregroundStyle(.white)
-                .padding(32)
+                .padding(DP.Space.xl)
                 .frame(maxWidth: .infinity)
-                .background(DP.danger, in: RoundedRectangle(cornerRadius: 28))
-                .padding(.horizontal, 24)
+                .background(DP.danger, in: RoundedRectangle(cornerRadius: DP.radius, style: .continuous))
+                .padding(.horizontal, DP.sideMargin)
             }
             .allowsHitTesting(false)
             .transition(.opacity)

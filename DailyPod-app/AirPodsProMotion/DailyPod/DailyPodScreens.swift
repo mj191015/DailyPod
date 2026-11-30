@@ -25,7 +25,7 @@ struct StartView: View {
 
     private func tint(_ state: PermissionState) -> Color {
         switch state {
-        case .granted: DP.success
+        case .granted: DP.textSecondary
         case .denied: DP.danger
         case .notDetermined: DP.textSecondary
         }
@@ -38,20 +38,20 @@ struct StartView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("DailyPod").font(.system(size: 34, weight: .bold)).foregroundStyle(DP.textPrimary)
+                Text("DailyPod").font(.largeTitle.bold()).foregroundStyle(DP.textPrimary)
                 Text("AirPods로 고개를 읽어서, 졸 때 깨워 드려요.")
-                    .font(.system(size: 17)).foregroundStyle(DP.textSecondary)
+                    .font(.body).foregroundStyle(DP.textSecondary)
             }
 
             Spacer(minLength: 24)
 
-            Text("시작하기 전에").font(.system(size: 13, weight: .semibold)).foregroundStyle(DP.textSecondary)
-                .textCase(.uppercase).padding(.bottom, 8).padding(.leading, 4)
+            Text("시작하기 전에").font(.footnote.weight(.semibold)).foregroundStyle(DP.textSecondary)
+                .textCase(.uppercase).padding(.bottom, DP.Space.s).padding(.leading, DP.Space.l)
 
             DPList {
                 DPRow(title: "AirPods", detail: perms.airPodsAvailable ? "연결됨" : "연결 필요",
                       symbol: perms.airPodsAvailable ? "checkmark.circle.fill" : "circle",
-                      tint: perms.airPodsAvailable ? DP.success : DP.textSecondary)
+                      tint: DP.textSecondary)
                 DPRow(title: "모션 및 피트니스", detail: detail(perms.motion), symbol: symbol(perms.motion), tint: tint(perms.motion))
                 DPRow(title: "알람", detail: detail(perms.alarm), symbol: symbol(perms.alarm), tint: tint(perms.alarm))
                 DPRow(title: "위치", detail: detail(perms.location), symbol: symbol(perms.location), tint: tint(perms.location))
@@ -61,14 +61,14 @@ struct StartView: View {
 
             if perms.motion == .denied || perms.alarm == .denied || perms.location == .denied {
                 Text("모션, 알람, 위치를 모두 허용해야 시작할 수 있어요.")
-                    .font(.system(size: 13)).foregroundStyle(DP.textSecondary).padding(.top, 12).padding(.leading, 4)
+                    .font(.footnote).foregroundStyle(DP.textSecondary).padding(.top, DP.Space.m).padding(.leading, DP.Space.l)
                 Button("설정에서 허용하기") { perms.openSettings() }
-                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(DP.accent).padding(.top, 8).padding(.leading, 4)
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(DP.accent).padding(.top, DP.Space.s).padding(.leading, DP.Space.l)
             } else if perms.notification == .denied {
                 Text("알림이 꺼져 있으면 AirPods가 빠졌을 때 폰으로 알려 드릴 수 없어요.\n설정 > DailyPod > 알림에서 '알림 허용'을 켜 주세요.")
-                    .font(.system(size: 13)).foregroundStyle(DP.textSecondary).padding(.top, 12).padding(.leading, 4)
+                    .font(.footnote).foregroundStyle(DP.textSecondary).padding(.top, DP.Space.m).padding(.leading, DP.Space.l)
                 Button("설정 열기") { perms.openSettings() }
-                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(DP.accent).padding(.top, 8).padding(.leading, 4)
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(DP.accent).padding(.top, DP.Space.s).padding(.leading, DP.Space.l)
             }
 
             Spacer(minLength: 24)
@@ -87,7 +87,7 @@ struct StartView: View {
             .padding(.bottom, 72)
         }
         .padding(.horizontal, DP.sideMargin)
-        .padding(.top, 56)
+        .padding(.top, DP.Space.xl)
         .onAppear { perms.refresh() }
         .task { await perms.refreshNotification() }
     }
@@ -118,10 +118,10 @@ struct MonitorView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text("모니터링").font(.system(size: 34, weight: .bold)).foregroundStyle(DP.textPrimary)
+                Text("모니터링").font(.largeTitle.bold()).foregroundStyle(DP.textPrimary)
                 Spacer()
                 Text(formatClock(store.monitoringElapsed, hours: true))
-                    .font(.dpMono(15, weight: .regular)).foregroundStyle(DP.textSecondary)
+                    .font(.subheadline.monospacedDigit()).foregroundStyle(DP.textSecondary)
             }
 
             Spacer(minLength: 0)
@@ -130,9 +130,9 @@ struct MonitorView: View {
                 SegmentedRing(count: count, total: DailyPodRules.nodLimit, color: tint, lineWidth: 6)
                 VStack(spacing: 2) {
                     Text("최근 \(DailyPodRules.nodWindowText) 꾸벅임")
-                        .font(.system(size: 15)).foregroundStyle(DP.textSecondary)
+                        .font(.subheadline).foregroundStyle(DP.textSecondary)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(count)").font(.dpMono(96, weight: .thin)).foregroundStyle(tint)
+                        Text("\(count)").font(.dpMono(96, weight: .light)).foregroundStyle(tint)
                             .contentTransition(.numericText())
                         Text("/ \(DailyPodRules.nodLimit)").font(.dpMono(22, weight: .regular)).foregroundStyle(DP.textTertiary)
                     }
@@ -145,12 +145,12 @@ struct MonitorView: View {
             .accessibilityLabel("최근 \(DailyPodRules.nodWindowText) 꾸벅임")
             .accessibilityValue("\(count)회, 최대 \(DailyPodRules.nodLimit)회")
 
-            Text(statusText).font(.system(size: 20, weight: .medium)).foregroundStyle(DP.textPrimary)
-                .frame(maxWidth: .infinity).padding(.top, 28)
+            Text(statusText).font(.title3.weight(.medium)).foregroundStyle(DP.textPrimary)
+                .frame(maxWidth: .infinity).padding(.top, DP.Space.xl)
 
             Spacer(minLength: 0)
 
-            VStack(spacing: 10) {
+            VStack(spacing: DP.Space.m) {
                 Button { store.selectedTab = 1 } label: { Label("쪽잠 자기", systemImage: "moon") }
                     .buttonStyle(PrimaryButtonStyle())
                 Button("모니터링 중지") { store.stopMonitoring() }
@@ -158,8 +158,8 @@ struct MonitorView: View {
             }
         }
         .padding(.horizontal, DP.sideMargin)
-        .padding(.top, 24)
-        .padding(.bottom, 16)
+        .padding(.top, DP.Space.xl)
+        .padding(.bottom, DP.Space.l)
     }
 }
 
@@ -171,18 +171,18 @@ struct ExtraView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("추가 탐지").font(.system(size: 34, weight: .bold)).foregroundStyle(DP.textPrimary)
+                VStack(alignment: .leading, spacing: DP.Space.s) {
+                    Text("추가 탐지").font(.largeTitle.bold()).foregroundStyle(DP.textPrimary)
                     Text("\(Int(DailyPodRules.extraDetectionSeconds / 60))분 동안 더 지켜봐요. 이 사이에 다시 졸면 바로 스트레칭 미션이 시작돼요.")
-                        .font(.system(size: 15)).foregroundStyle(DP.textSecondary)
+                        .font(.subheadline).foregroundStyle(DP.textSecondary)
                 }
 
                 ProgressRing(progress: 1 - store.extraRemaining / DailyPodRules.extraDetectionSeconds,
                              lineWidth: 6, track: DP.surfaceRaised, color: .white,
                              accessibilityLabel: "추가 탐지 진행") {
                     VStack(spacing: 4) {
-                        Text("남은 시간").font(.system(size: 15)).foregroundStyle(DP.textSecondary)
-                        Text(formatClock(store.extraRemaining)).font(.dpMono(60, weight: .thin)).foregroundStyle(DP.textPrimary)
+                        Text("남은 시간").font(.subheadline).foregroundStyle(DP.textSecondary)
+                        Text(formatClock(store.extraRemaining)).font(.dpMono(60, weight: .light)).foregroundStyle(DP.textPrimary)
                     }
                 }
                 .frame(width: 250, height: 250)
@@ -190,7 +190,7 @@ struct ExtraView: View {
 
                 VStack(spacing: 0) {
                     HStack {
-                        Text("꾸벅임").font(.system(size: 17)).foregroundStyle(DP.textPrimary)
+                        Text("꾸벅임").font(.body).foregroundStyle(DP.textPrimary)
                         Spacer()
                         Text("\(min(store.nodCount, DailyPodRules.nodLimit)) / \(DailyPodRules.nodLimit)")
                             .font(.dpMono(17, weight: .regular)).foregroundStyle(DP.textSecondary)
@@ -199,7 +199,7 @@ struct ExtraView: View {
                     Rectangle().fill(DP.divider).frame(height: 0.5).padding(.leading, 16)
                     VStack(spacing: 12) {
                         HStack {
-                            Text("움직임 없음").font(.system(size: 17)).foregroundStyle(DP.textPrimary)
+                            Text("움직임 없음").font(.body).foregroundStyle(DP.textPrimary)
                             Spacer()
                             Text("\(formatClock(store.stillSeconds)) / \(formatClock(DailyPodRules.stillLimitSeconds))")
                                 .font(.dpMono(17, weight: .regular)).foregroundStyle(DP.textSecondary)
@@ -209,10 +209,10 @@ struct ExtraView: View {
                     }
                     .padding(16)
                 }
-                .background(DP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(DP.surface, in: RoundedRectangle(cornerRadius: DP.radius, style: .continuous))
             }
             .padding(.horizontal, DP.sideMargin)
-            .padding(.top, 24)
+            .padding(.top, DP.Space.xl)
             .padding(.bottom, 100)
         }
     }
@@ -227,12 +227,12 @@ struct NapView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("쪽잠").font(.system(size: 34, weight: .bold)).foregroundStyle(DP.textPrimary)
+            VStack(alignment: .leading, spacing: DP.Space.xl) {
+                Text("쪽잠").font(.largeTitle.bold()).foregroundStyle(DP.textPrimary)
                 setup
             }
             .padding(.horizontal, DP.sideMargin)
-            .padding(.vertical, 24)
+            .padding(.vertical, DP.Space.xl)
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear { text = "\(store.napMinutes)" }
@@ -250,16 +250,16 @@ struct NapView: View {
     }
 
     private var setup: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: DP.Space.xl) {
+            HStack(spacing: DP.Space.m) {
                 ForEach(DailyPodRules.napPresets, id: \.self) { minutes in
                     Button { store.napMinutes = minutes } label: {
                         Text("\(minutes)분")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.callout.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .foregroundStyle(store.napMinutes == minutes ? Color.black : DP.textPrimary)
                             .background(store.napMinutes == minutes ? Color.white : DP.surface,
-                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                        in: RoundedRectangle(cornerRadius: DP.radius, style: .continuous))
                     }
                     .accessibilityAddTraits(store.napMinutes == minutes ? .isSelected : [])
                 }
@@ -273,7 +273,7 @@ struct NapView: View {
                 Spacer()
                 VStack(spacing: 2) {
                     TextField("", text: $text)
-                        .font(.dpMono(64, weight: .thin)).foregroundStyle(DP.textPrimary)
+                        .font(.dpMono(64, weight: .light)).foregroundStyle(DP.textPrimary)
                         .multilineTextAlignment(.center)
                         .keyboardType(.numberPad)
                         .focused($focused)
@@ -302,7 +302,7 @@ struct NapView: View {
                     .accessibilityLabel("1분 늘리기")
             }
             .font(.title3.weight(.semibold)).foregroundStyle(DP.textPrimary)
-            .dpCard(radius: 16)
+            .dpCard()
 
             Button { store.startNap() } label: { Text("\(store.napMinutes)분 쪽잠 시작") }
                 .buttonStyle(PrimaryButtonStyle())
