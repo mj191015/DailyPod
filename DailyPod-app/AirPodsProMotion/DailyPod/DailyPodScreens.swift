@@ -167,6 +167,7 @@ struct MonitorView: View {
         .padding(.horizontal, DP.sideMargin)
         .padding(.top, DP.Space.xl)
         .padding(.bottom, DP.Space.l)
+        .sensoryFeedback(trigger: count) { old, new in new > old ? .impact(weight: .light) : nil }
     }
 }
 

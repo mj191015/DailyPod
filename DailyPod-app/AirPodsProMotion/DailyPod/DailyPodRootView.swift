@@ -9,6 +9,19 @@ import SwiftUI
 
 struct DailyPodRootView: View {
     @State private var store = DailyPodStore()
+    @State private var showIntro: Bool
+
+    init() {
+        _showIntro = State(initialValue: Self.shouldShowIntro)
+    }
+
+    /// 소개 화면은 첫 실행 때 한 번만 보여 준다 (개발 중에는 실행 인자 `-dp-intro`로 다시 볼 수 있다)
+    private static var shouldShowIntro: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-dp-intro") { return true }
+        #endif
+        return !UserDefaults.standard.bool(forKey: "dp.didShowIntro")
+    }
 
     var body: some View {
         TabView(selection: $store.selectedTab) {
@@ -22,19 +35,39 @@ struct DailyPodRootView: View {
         .overlay { AirPodsWarning(store: store) }
         .tint(.white)
         .preferredColorScheme(.dark)
+        .sensoryFeedback(trigger: store.phase) { _, new in
+            switch new {
+            case .alert1: .warning
+            case .mission: .impact(weight: .medium)
+            case .missionDone: .success
+            default: nil
+            }
+        }
+        .sensoryFeedback(.selection, trigger: store.missionStepIndex)
         .fullScreenCover(isPresented: Binding(get: { store.phase.isFullScreen }, set: { _ in })) {
             Group {
                 switch store.phase {
-                case .napping: NapCountdownView(store: store)
-                case .alert1, .gap: Alert1View(store: store)
-                case .missionDone: DoneView(store: store)
-                default: MissionView(store: store)
+                case .napping: NapCountdownView(store: store).transition(.opacity)
+                case .alert1, .gap: Alert1View(store: store).transition(.opacity)
+                case .missionDone: DoneView(store: store).transition(.opacity)
+                default: MissionView(store: store).transition(.opacity)
                 }
             }
+            .animation(.easeInOut(duration: 0.3), value: store.phase)
             .overlay { AirPodsWarning(store: store) }
             .preferredColorScheme(.dark)
         }
-        .task {
+        .overlay {
+            if showIntro {
+                DailyPodIntroView {
+                    UserDefaults.standard.set(true, forKey: "dp.didShowIntro")
+                    withAnimation(.easeInOut(duration: 0.3)) { showIntro = false }
+                }
+                .transition(.opacity)
+            }
+        }
+        .task(id: showIntro) {
+            guard !showIntro else { return }
             let key = "dp.didRequestInitialPermissions"
             guard !UserDefaults.standard.bool(forKey: key) else { return }
             UserDefaults.standard.set(true, forKey: key)
@@ -44,11 +77,14 @@ struct DailyPodRootView: View {
 
     @ViewBuilder
     private var monitoringTab: some View {
-        switch store.phase {
-        case .idle: StartView(store: store)
-        case .extraDetection: ExtraView(store: store)
-        default: MonitorView(store: store)
+        Group {
+            switch store.phase {
+            case .idle: StartView(store: store).transition(.opacity)
+            case .extraDetection: ExtraView(store: store).transition(.opacity)
+            default: MonitorView(store: store).transition(.opacity)
+            }
         }
+        .animation(.easeInOut(duration: 0.3), value: store.phase)
     }
 
     private func screen<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
