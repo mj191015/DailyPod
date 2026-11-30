@@ -33,7 +33,7 @@ struct StartView: View {
 
     /// 실행에 필요한 권한(모션, 알람, 위치)이 모두 허용되고 AirPods도 연결돼 있으면 목록을 보이지 않는다
     private var needsAttention: Bool {
-        !(perms.motion == .granted && perms.alarm == .granted && perms.location == .granted && perms.airPodsAvailable)
+        !(perms.motion == .granted && perms.alarm == .granted && perms.location == .granted && store.airPods.isConnected)
     }
 
     private func symbol(_ state: PermissionState) -> String {
@@ -55,8 +55,8 @@ struct StartView: View {
                     .textCase(.uppercase).padding(.bottom, DP.Space.s).padding(.leading, DP.Space.l)
 
                 DPList {
-                    DPRow(title: "AirPods", detail: perms.airPodsAvailable ? "연결됨" : "연결 필요",
-                          symbol: perms.airPodsAvailable ? "checkmark.circle.fill" : "circle",
+                    DPRow(title: "AirPods", detail: store.airPods.isConnected ? "연결됨" : "연결 필요",
+                          symbol: store.airPods.isConnected ? "checkmark.circle.fill" : "circle",
                           tint: DP.textSecondary)
                     DPRow(title: "모션 및 피트니스", detail: detail(perms.motion), symbol: symbol(perms.motion), tint: tint(perms.motion))
                     DPRow(title: "알람", detail: detail(perms.alarm), symbol: symbol(perms.alarm), tint: tint(perms.alarm))
@@ -95,7 +95,10 @@ struct StartView: View {
         }
         .padding(.horizontal, DP.sideMargin)
         .padding(.top, DP.Space.xl)
-        .onAppear { perms.refresh() }
+        .onAppear {
+            perms.refresh()
+            store.airPods.startConnectionUpdates()
+        }
         .task { await perms.refreshNotification() }
     }
 }

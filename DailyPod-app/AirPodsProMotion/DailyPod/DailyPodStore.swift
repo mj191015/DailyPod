@@ -108,6 +108,7 @@ final class PermissionCenter: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private let locationManager = CLLocationManager()
     @ObservationIgnored private let headphones = CMHeadphoneMotionManager()
 
+    /// 헤드폰 모션을 쓸 수 있는지. 연결 여부는 `AirPodsInterface.isConnected`로 판단한다
     var airPodsAvailable: Bool { headphones.isDeviceMotionAvailable }
 
     /// 모션·알람·위치 모두 허용해야 모니터링을 시작할 수 있다
@@ -320,6 +321,7 @@ final class DailyPodStore {
             permissions.refresh()
         }
         await permissions.requestMotion()
+        airPods.startConnectionUpdates()
     }
 
     func beginSession() async {
@@ -333,6 +335,7 @@ final class DailyPodStore {
         }
         if permissions.airPodsAvailable { await permissions.requestMotion() }
         permissions.refresh()
+        airPods.startConnectionUpdates()
         guard permissions.requiredGranted else { return }
         startMonitoring()
     }

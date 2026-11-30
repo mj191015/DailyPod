@@ -36,6 +36,15 @@ final class AirPodsInterface: NSObject, CMHeadphoneMotionManagerDelegate {
     override init() {
         super.init()
         manager.delegate = self
+        startConnectionUpdates()
+    }
+
+    /// 연결·해제를 delegate로 받기 시작한다. 센서 수신(`start`)과 별개라서 모니터링 전에도 `isConnected`를 알 수 있다.
+    /// 모션 권한 창이 소개 화면보다 먼저 뜨지 않도록 권한이 허용된 뒤에만 시작한다. 여러 번 불러도 된다.
+    func startConnectionUpdates() {
+        guard CMHeadphoneMotionManager.authorizationStatus() == .authorized,
+              !manager.isConnectionStatusActive else { return }
+        manager.startConnectionStatusUpdates()
     }
 
     var isSensorAvailable: Bool { manager.isDeviceMotionAvailable }
