@@ -31,6 +31,11 @@ struct StartView: View {
         }
     }
 
+    /// 실행에 필요한 권한(모션, 알람, 위치)이 모두 허용되고 AirPods도 연결돼 있으면 목록을 보이지 않는다
+    private var needsAttention: Bool {
+        !(perms.motion == .granted && perms.alarm == .granted && perms.location == .granted && perms.airPodsAvailable)
+    }
+
     private func symbol(_ state: PermissionState) -> String {
         state == .granted ? "checkmark.circle.fill" : (state == .denied ? "xmark.circle.fill" : "circle")
     }
@@ -45,18 +50,20 @@ struct StartView: View {
 
             Spacer(minLength: 24)
 
-            Text("시작하기 전에").font(.footnote.weight(.semibold)).foregroundStyle(DP.textSecondary)
-                .textCase(.uppercase).padding(.bottom, DP.Space.s).padding(.leading, DP.Space.l)
+            if needsAttention {
+                Text("시작하기 전에").font(.footnote.weight(.semibold)).foregroundStyle(DP.textSecondary)
+                    .textCase(.uppercase).padding(.bottom, DP.Space.s).padding(.leading, DP.Space.l)
 
-            DPList {
-                DPRow(title: "AirPods", detail: perms.airPodsAvailable ? "연결됨" : "연결 필요",
-                      symbol: perms.airPodsAvailable ? "checkmark.circle.fill" : "circle",
-                      tint: DP.textSecondary)
-                DPRow(title: "모션 및 피트니스", detail: detail(perms.motion), symbol: symbol(perms.motion), tint: tint(perms.motion))
-                DPRow(title: "알람", detail: detail(perms.alarm), symbol: symbol(perms.alarm), tint: tint(perms.alarm))
-                DPRow(title: "위치", detail: detail(perms.location), symbol: symbol(perms.location), tint: tint(perms.location))
-                DPRow(title: "알림", detail: detail(perms.notification), symbol: symbol(perms.notification),
-                      tint: tint(perms.notification), last: true)
+                DPList {
+                    DPRow(title: "AirPods", detail: perms.airPodsAvailable ? "연결됨" : "연결 필요",
+                          symbol: perms.airPodsAvailable ? "checkmark.circle.fill" : "circle",
+                          tint: DP.textSecondary)
+                    DPRow(title: "모션 및 피트니스", detail: detail(perms.motion), symbol: symbol(perms.motion), tint: tint(perms.motion))
+                    DPRow(title: "알람", detail: detail(perms.alarm), symbol: symbol(perms.alarm), tint: tint(perms.alarm))
+                    DPRow(title: "위치", detail: detail(perms.location), symbol: symbol(perms.location), tint: tint(perms.location))
+                    DPRow(title: "알림", detail: detail(perms.notification), symbol: symbol(perms.notification),
+                          tint: tint(perms.notification), last: true)
+                }
             }
 
             if perms.motion == .denied || perms.alarm == .denied || perms.location == .denied {
