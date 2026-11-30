@@ -107,7 +107,7 @@ private struct AirPodsWarning: View {
     var body: some View {
         if store.airPodsDisconnected && store.phase != .idle {
             // 1차 알림에서는 X 버튼이 가려지지 않게 화면을 덮지 않고 위쪽에 띄운다
-            let atTop = store.phase == .alert1
+            let atTop = store.phase == .alert1 || store.phase == .napping
             ZStack(alignment: atTop ? .top : .center) {
                 if !atTop { Color.black.opacity(0.75).ignoresSafeArea() }
                 VStack(spacing: DP.Space.l) {
@@ -115,7 +115,7 @@ private struct AirPodsWarning: View {
                         Image(systemName: "airpodspro")
                             .font(.system(size: 72))
                     }
-                    Text("AirPods를 착용해 주세요")
+                    Text(store.phase == .napping ? "AirPods가 없으면 진동으로 깨워요" : "AirPods를 착용해 주세요")
                         .font(atTop ? .headline : .title.bold())
                         .multilineTextAlignment(.center)
                     if !atTop {

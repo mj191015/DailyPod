@@ -9,6 +9,7 @@
 import SwiftUI
 import AlarmKit
 import AVFoundation
+import AudioToolbox
 
 struct DailyPodAlarmData: AlarmMetadata {}
 
@@ -39,6 +40,7 @@ final class EarTonePlayer {
         }
         center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
+                self?.applyOutputGate()
                 self?.pullBackToAirPods()
                 self?.recover()
             }
@@ -58,6 +60,19 @@ final class EarTonePlayer {
         } else {
             try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
         }
+        // 녹음 가능한 카테고리에서도 진동이 울리게 한다
+        try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+    }
+
+    private nonisolated static let earTypes: Set<AVAudioSession.Port> = [.bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .headphones]
+
+    /// 이어폰이 아니면 소리를 끈다. 폰 스피커는 쓰지 않는다 (발표용 스피커 설정을 켠 경우만 예외)
+    @discardableResult
+    private func applyOutputGate() -> Bool {
+        let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+        let audible = DPSettings.demoSpeaker || outputs.contains { Self.earTypes.contains($0.portType) }
+        engine.mainMixerNode.outputVolume = audible ? 1 : 0
+        return audible
     }
 
     /// 출력이 스피커로 바뀌었으면 AirPods로 되돌려 달라고 요청한다
@@ -89,6 +104,7 @@ final class EarTonePlayer {
             do {
                 if !engine.isRunning { try engine.start() }
                 node.scheduleBuffer(buffer, at: nil, options: .loops, completionHandler: nil)
+                applyOutputGate()
                 node.play()
             } catch { print("[EarTonePlayer] recover failed: \(error)") }
         } else {
@@ -115,7 +131,6 @@ final class EarTonePlayer {
         // 알람 같은 시스템 알림이 이 앱의 소리를 끊지 못하게 요청한다
         try? session.setPrefersNoInterruptionsFromSystemAlerts(true)
         try? session.setActive(true)
-        let earTypes: Set<AVAudioSession.Port> = [.bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .headphones]
         return session.currentRoute.outputs.contains { earTypes.contains($0.portType) }
     }
 
@@ -145,6 +160,7 @@ final class EarTonePlayer {
     func attemptStart() -> Bool {
         do { if !engine.isRunning { try engine.start() } } catch { EarTonePlayer.reactivate(); return false }
         guard engine.isRunning else { return false }
+        applyOutputGate()
         play()
         return true
     }
@@ -173,8 +189,20 @@ final class EarTonePlayer {
         toneActive = true
         task = Task { [weak self] in
             var started = false
+            var mutedTicks = 0
             while !Task.isCancelled {
                 guard let self else { return }
+                // 소리가 나는 동안 계속 출력 경로를 확인한다. AirPods를 낀 채 출력만 폰으로 돌아간 경우에도
+                // 아무 알림이 없지 않도록, 막힌 동안에는 진동하면서 AirPods로 되돌리기를 다시 시도한다
+                if self.applyOutputGate() {
+                    mutedTicks = 0
+                } else {
+                    if mutedTicks % 8 == 0 {   // 약 1.2초마다
+                        AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+                        self.pullBackToAirPods()
+                    }
+                    mutedTicks += 1
+                }
                 if !started || !self.engine.isRunning || !self.node.isPlaying {
                     self.node.stop()
                     do {
@@ -253,9 +281,6 @@ final class AlarmService {
     private var toneStart: Task<Void, Never>?
     private let ear = EarTonePlayer()
 
-    /// 앱이 백그라운드에서도 살아 있을 수 있는지(위치 권한 허용). 아니면 쪽잠 종료 알람은 안전하게 스피커로 울린다
-    var canPlayInBackground = false
-
     init() {
         observer = Task { [weak self] in
             for await alarms in AlarmManager.shared.alarmUpdates {
@@ -286,8 +311,16 @@ final class AlarmService {
         try? AlarmManager.shared.cancel(id: id)
     }
 
+    /// 1차 알림음을 다시 낸다 (알림 중에 AirPods를 다시 착용했을 때)
+    func playAlertSound() {
+        EarTonePlayer.preferBluetooth = false
+        _ = EarTonePlayer.isEarphoneRoute()
+        ear.play()
+    }
+
     /// 스트레칭 미션 동안 AirPods로 깨우는 음악을 반복해서 튼다 (`stop()`으로 바로 멈춘다)
     func playMissionMusic() {
+        EarTonePlayer.preferBluetooth = false
         _ = EarTonePlayer.isEarphoneRoute()   // 오디오 세션 설정을 다시 적용한다 (발표용 스피커 설정 포함)
         ear.play(mission: true)
     }
@@ -304,11 +337,10 @@ final class AlarmService {
         stop()
         EarTonePlayer.preferBluetooth = false
         guard isAuthorized else { onAlertBegan?(); return }   // 알람 권한이 없으면 앱 화면만 띄운다
-        // 쪽잠처럼 한참 뒤에 울리는 알람은 예약할 때 AirPods를 안 끼고 있었어도 울릴 때 이어폰으로만 나게 한다
+        // 알림음은 이어폰으로만 낸다. AirPods가 없으면 소리 없이 진동으로 알린다 (`applyOutputGate`)
         // 발표용 설정이 켜져 있으면 AirPods를 끼고 있어도 알람키트가 폰 스피커로 울린다
-        let earMode = DPSettings.demoSpeaker ? false : (seconds <= 1
-            ? EarTonePlayer.isEarphoneRoute()
-            : canPlayInBackground)
+        let earMode = !DPSettings.demoSpeaker
+        if earMode { _ = EarTonePlayer.isEarphoneRoute() }   // 오디오 세션 준비
         if earMode && seconds <= 1 && UIApplication.shared.applicationState == .active {
             // 앱이 켜져 있으면 앱 안의 X 버튼으로 끌 수 있으므로 시스템 알람 없이 소리만 낸다 (끊김 없음)
             ear.play()
