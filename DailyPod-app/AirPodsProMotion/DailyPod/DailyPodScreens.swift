@@ -190,6 +190,10 @@ struct ExtraView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: DP.Space.s) {
                     Text("추가 탐지").font(.largeTitle.bold()).foregroundStyle(DP.textPrimary)
+                    if store.isCalibrating {
+                        Text("정면을 바라봐 주세요 · \(store.calibrationSecondsLeft)초")
+                            .font(.title3.weight(.medium)).foregroundStyle(DP.warning)
+                    }
                     Text("\(Int(DailyPodRules.extraDetectionSeconds / 60))분 동안 더 지켜봐요. 이 사이에 다시 졸면 바로 스트레칭 미션이 시작돼요.")
                         .font(.subheadline).foregroundStyle(DP.textSecondary)
                 }

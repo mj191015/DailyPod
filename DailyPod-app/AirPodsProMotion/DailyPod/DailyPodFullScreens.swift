@@ -53,6 +53,13 @@ struct Alert1View: View {
                     Text("스트레칭 미션이\n시작돼요")
                         .font(.system(size: 40, weight: .bold)).foregroundStyle(.white)
                         .multilineTextAlignment(.center).padding(.top, DP.Space.s)
+                    if store.isCalibrating {
+                        // 쪽잠 뒤: 이 3초 동안 정면 보정을 한다
+                        Text("정면을 바라봐 주세요")
+                            .font(.title2.bold()).foregroundStyle(.white).padding(.top, DP.Space.xxl)
+                        Text("곧 고개를 오른쪽, 왼쪽으로 차례로 기울여요.")
+                            .font(.subheadline).foregroundStyle(.white.opacity(0.8)).padding(.top, DP.Space.s)
+                    }
                 } else {
                     Text("졸고 있어요")
                         .font(.system(size: 40, weight: .bold)).foregroundStyle(.white)
@@ -268,6 +275,8 @@ struct DoneView: View {
                 Text("꾸벅임 기록과 움직임 없음 시간을 0으로 돌려놨어요.")
                     .font(.subheadline).foregroundStyle(DP.textSecondary).padding(.top, DP.Space.s)
                 Spacer()
+                Text("2초 뒤 자동으로 돌아가요")
+                    .font(.footnote).foregroundStyle(DP.textSecondary).padding(.bottom, DP.Space.m)
                 Button("공부 이어가기") { store.finishMission() }.buttonStyle(PrimaryButtonStyle())
             }
             .padding(.horizontal, DP.sideMargin)

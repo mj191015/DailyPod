@@ -17,6 +17,8 @@ struct DailyPodConfig {
     var calibration: TimeInterval
     var alert1: TimeInterval
     var gap: TimeInterval
+    /// 미션 완료 화면을 보여 주고 자동으로 돌아가기까지
+    var missionDone: TimeInterval = 2
     var extraDetection: TimeInterval
     var stillLimit: TimeInterval
 
@@ -78,6 +80,11 @@ final class DailyPodSession {
     @ObservationIgnored private var baselinePitch = 0.0
     @ObservationIgnored private var baselineRoll = 0.0
     @ObservationIgnored private var calibrationSamples: [(pitch: Double, roll: Double)] = []
+    /// 지금 보정을 하고 있는(했던) 상태. 모니터링, 쪽잠 뒤의 추가 탐지, 쪽잠 뒤의 3초 안내
+    @ObservationIgnored private var calibrationPhase = DailyPodPhase.monitoring
+    /// 지금의 1차 알림이 쪽잠 종료 알림인지
+    @ObservationIgnored private var alertFromNap = false
+    @ObservationIgnored private var missionDoneEnd = Date.distantFuture
     @ObservationIgnored private var excursionStart: Date?
     @ObservationIgnored private var excursionPeak = 0.0
     @ObservationIgnored private var nodDetector = NodDetector()
@@ -92,15 +99,16 @@ final class DailyPodSession {
 
     var nodCount: Int { NodWindow.count(nodTimes, at: now, window: config().nodWindow) }
 
-    /// 모니터링 시작 직후 3초 동안 정면 기준을 자동으로 잡는 중인지
-    var isCalibrating: Bool { phase == .monitoring && now < calibrationEnd }
+    /// 3초 동안 정면 기준을 자동으로 잡는 중인지
+    var isCalibrating: Bool { phase == calibrationPhase && now < calibrationEnd }
     var calibrationSecondsLeft: Int { Int(max(0, calibrationEnd.timeIntervalSince(now)).rounded(.up)) }
 
     var monitoringElapsed: TimeInterval { now.timeIntervalSince(monitoringStart) }
     var napRemaining: TimeInterval { max(0, napEnd.timeIntervalSince(now)) }
     var alert1Remaining: TimeInterval { max(0, alert1End.timeIntervalSince(now)) }
     var gapRemaining: TimeInterval { max(0, gapEnd.timeIntervalSince(now)) }
-    var extraRemaining: TimeInterval { max(0, extraEnd.timeIntervalSince(now)) }
+    /// 보정 중에는 아직 줄어들지 않는다
+    var extraRemaining: TimeInterval { min(config().extraDetection, max(0, extraEnd.timeIntervalSince(now))) }
 
     var missionTargetRoll: Double {
         missionStepIndex < DailyPodRules.missionSteps.count ? DailyPodRules.missionSteps[missionStepIndex].targetRoll : 0
@@ -112,12 +120,9 @@ final class DailyPodSession {
     func start(airPodsConnected: Bool, at time: Date) -> [DailyPodEffect] {
         guard airPodsConnected else { return [] }
         monitoringStart = time
-        calibrationEnd = time.addingTimeInterval(config().calibration)
         nodTimes = []
         stillSeconds = 0
-        calibrationSamples = []
-        nodDetector.reset()
-        movementDetector.reset()
+        startCalibration(for: .monitoring, until: time.addingTimeInterval(config().calibration))
         phase = .monitoring
         airPodsDisconnected = false
         lastSampleAt = time   // 시작 직후 몇 초는 센서가 들어오길 기다려 준다
@@ -133,6 +138,14 @@ final class DailyPodSession {
         return [.clearDisconnectWarning, .stopAlarm]
     }
 
+    private func startCalibration(for phase: DailyPodPhase, until end: Date) {
+        calibrationPhase = phase
+        calibrationEnd = end
+        calibrationSamples = []
+        nodDetector.reset()
+        movementDetector.reset()
+    }
+
     // MARK: AirPods 연결 끊김
 
     func connectionChanged(_ connected: Bool, at time: Date) -> [DailyPodEffect] {
@@ -144,11 +157,13 @@ final class DailyPodSession {
         }
         guard airPodsDisconnected else { return [] }
         airPodsDisconnected = false
-        // 다시 연결되면 정자세 기준을 새로 잡고 이어서 감지한다
-        calibrationEnd = time.addingTimeInterval(config().calibration)
-        calibrationSamples = []
-        nodDetector.reset()
-        movementDetector.reset()
+        // 모니터링 중 다시 연결되면 정면 기준을 새로 잡고 이어서 감지한다
+        if phase == .monitoring {
+            startCalibration(for: .monitoring, until: time.addingTimeInterval(config().calibration))
+        } else {
+            nodDetector.reset()
+            movementDetector.reset()
+        }
         return [.clearDisconnectWarning]
     }
 
@@ -157,21 +172,22 @@ final class DailyPodSession {
     func sensor(_ d: SensorData, at time: Date) -> [DailyPodEffect] {
         lastSampleAt = time
         var effects = airPodsDisconnected ? connectionChanged(true, at: time) : []
+        // 보정 중에는 기준만 잡고 감지하지 않는다
+        if isCalibrating {
+            calibrationSamples.append((d.pitch, d.roll))
+            baselinePitch = calibrationSamples.map(\.pitch).reduce(0, +) / Double(calibrationSamples.count)
+            baselineRoll = calibrationSamples.map(\.roll).reduce(0, +) / Double(calibrationSamples.count)
+            return effects
+        }
         switch phase {
         case .monitoring:
-            if isCalibrating {
-                calibrationSamples.append((d.pitch, d.roll))
-                baselinePitch = calibrationSamples.map(\.pitch).reduce(0, +) / Double(calibrationSamples.count)
-                baselineRoll = calibrationSamples.map(\.roll).reduce(0, +) / Double(calibrationSamples.count)
-                return effects
-            }
             effects += detectNod(d, at: time)
         case .extraDetection:
             effects += detectNod(d, at: time)
             // 추가 탐지의 미동 시간은 움직임이 확인되면 초기화한다
             if movementDetector.isMoving(pitch: d.pitch, acceleration: d.acceleration, at: d.timestamp) { stillSeconds = 0 }
         case .mission:
-            effects += judgeMission(d)
+            effects += judgeMission(d, at: time)
         default:
             break   // 쪽잠·알림·안내 중에는 감지를 멈춘다
         }
@@ -234,10 +250,11 @@ final class DailyPodSession {
         return alarmAuthorized ? [.scheduleNapAlarm(duration)] : [.stopAlarm]
     }
 
-    func cancelNap() -> [DailyPodEffect] {
+    func cancelNap(at time: Date) -> [DailyPodEffect] {
         guard phase == .napping else { return [] }
         alertPending = false
         napAlarmScheduled = false
+        startCalibration(for: .monitoring, until: time.addingTimeInterval(config().calibration))
         phase = .monitoring
         return [.stopAlarm]
     }
@@ -256,6 +273,7 @@ final class DailyPodSession {
         guard phase == .monitoring || phase == .extraDetection || phase == .napping else { return [] }
         alertPending = false
         napAlarmScheduled = false
+        alertFromNap = phase == .napping
         alert1End = time.addingTimeInterval(config().alert1)
         phase = .alert1
         return []
@@ -273,7 +291,13 @@ final class DailyPodSession {
         guard phase == .alert1 else { return [] }
         nodTimes = []
         stillSeconds = 0
-        extraEnd = time.addingTimeInterval(config().extraDetection)
+        var extraStart = time
+        if alertFromNap {
+            // 쪽잠 뒤에는 자세가 달라졌을 수 있어 보정부터 하고, 추가 탐지 시간은 보정이 끝난 뒤부터 센다
+            extraStart = time.addingTimeInterval(config().calibration)
+            startCalibration(for: .extraDetection, until: extraStart)
+        }
+        extraEnd = extraStart.addingTimeInterval(config().extraDetection)
         phase = .extraDetection
         return [.stopAlarm]
     }
@@ -290,7 +314,7 @@ final class DailyPodSession {
     }
 
     /// 목표 roll 근처에서 자세를 유지한 시간만큼 단계 진행도를 올린다. 벗어나면 그 단계는 처음부터
-    private func judgeMission(_ d: SensorData) -> [DailyPodEffect] {
+    private func judgeMission(_ d: SensorData, at time: Date) -> [DailyPodEffect] {
         guard missionStepIndex < DailyPodRules.missionSteps.count else { return [] }
         let roll = (d.roll - baselineRoll) * DailyPodRules.missionRollSign
         let step = DailyPodRules.missionSteps[missionStepIndex]
@@ -304,13 +328,17 @@ final class DailyPodSession {
         missionStepIndex += 1
         guard missionStepIndex >= DailyPodRules.missionSteps.count else { return [] }
         phase = .missionDone
+        missionDoneEnd = time.addingTimeInterval(config().missionDone)
         return [.stopAlarm]   // 미션이 끝나면 음악도 바로 멈춘다
     }
 
+    /// "공부 이어가기" 버튼, 또는 완료 화면 2초 뒤
     func finishMission(at time: Date) -> [DailyPodEffect] {
+        guard phase == .missionDone else { return [] }
         nodTimes = []
         stillSeconds = 0
         monitoringStart = time
+        startCalibration(for: .monitoring, until: time.addingTimeInterval(config().calibration))
         phase = .monitoring
         return []
     }
@@ -342,11 +370,16 @@ final class DailyPodSession {
             if now >= alert1End {
                 effects.append(.stopAlarm)   // 1차 알림 10초가 끝나면 알림음도 멈춘다
                 gapEnd = now.addingTimeInterval(config().gap)
+                // 쪽잠 뒤에는 안내 화면을 보여 주는 동안 정면 보정을 함께 한다
+                if alertFromNap { startCalibration(for: .gap, until: gapEnd) }
                 phase = .gap
             }
         case .gap:
             if now >= gapEnd { effects += startMission() }
+        case .missionDone:
+            if now >= missionDoneEnd { effects += finishMission(at: time) }
         case .extraDetection:
+            if isCalibrating { break }
             pruneNods()
             stillSeconds += dt
             if stillSeconds >= config().stillLimit {
@@ -374,7 +407,7 @@ final class DailyPodSession {
         case "alert": phase = .alert1; alert1End = time.addingTimeInterval(7)
         case "gap": phase = .gap; gapEnd = time.addingTimeInterval(2)
         case "nap": phase = .napping; napEnd = time.addingTimeInterval(napRemaining)
-        case "done": phase = .missionDone
+        case "done": phase = .missionDone   // 미리보기는 자동으로 돌아가지 않는다
         case "mission":
             monitoringStart = time
             missionStepIndex = 0

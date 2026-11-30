@@ -333,9 +333,11 @@ final class DailyPodStore {
     func startNap() {
         alarm.canPlayInBackground = permissions.location == .granted
         perform(session.startNap(minutes: napMinutes, alarmAuthorized: alarm.isAuthorized, at: Date()))
+        // 쪽잠이 끝나거나 취소된 뒤의 "정면을 바라봐 주세요" 안내가 보이도록 모니터링 탭으로 돌려 둔다
+        if session.phase == .napping { selectedTab = 0 }
     }
 
-    func cancelNap() { perform(session.cancelNap()) }
+    func cancelNap() { perform(session.cancelNap(at: Date())) }
 
     /// X 버튼
     func dismissAlert1() { perform(session.dismissAlert(at: Date())) }

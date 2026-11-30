@@ -259,7 +259,7 @@ final class DailyPodSessionTests: XCTestCase {
         _ = d.session.startNap(minutes: 10, alarmAuthorized: true, at: d.time)
         d.nod(4)
         XCTAssertEqual(d.session.nodCount, 0)
-        XCTAssertEqual(d.session.cancelNap(), [.stopAlarm])
+        XCTAssertEqual(d.session.cancelNap(at: d.time), [.stopAlarm])
         XCTAssertEqual(d.session.phase, .monitoring)
     }
 
@@ -276,7 +276,7 @@ final class DailyPodSessionTests: XCTestCase {
         XCTAssertEqual(d.session.stillSeconds, 0)
         d.run(900)                      // 원래 추가 탐지가 끝날 시각이 지나도 쪽잠이 이어진다
         XCTAssertEqual(d.session.phase, .napping)
-        _ = d.session.cancelNap()
+        _ = d.session.cancelNap(at: d.time)
         XCTAssertEqual(d.session.phase, .monitoring)
     }
 
@@ -285,7 +285,7 @@ final class DailyPodSessionTests: XCTestCase {
         d.startMonitoring()
         d.run(0.1, pitch: -25)          // 숙인 상태
         _ = d.session.startNap(minutes: 10, alarmAuthorized: true, at: d.time)
-        _ = d.session.cancelNap()
+        _ = d.session.cancelNap(at: d.time)
         d.run(0.1)
         XCTAssertEqual(d.session.nodCount, 0)
     }
@@ -295,6 +295,127 @@ final class DailyPodSessionTests: XCTestCase {
         XCTAssertFalse(d.session.canStartNap)
         XCTAssertEqual(d.session.startNap(minutes: 10, alarmAuthorized: true, at: d.time), [])
         XCTAssertEqual(d.session.phase, .idle)
+    }
+
+    // MARK: 복귀와 재보정
+
+    /// 알림을 두어 미션을 시작하고 4단계를 마친다
+    private func reachMissionDone(_ d: Driver) {
+        d.reachAlert()
+        d.run(13.3)
+        for (roll, seconds) in [(28.6, 3.3), (0.0, 1.8), (-28.6, 3.3), (0.0, 1.8)] {
+            d.run(seconds, roll: roll)
+        }
+    }
+
+    /// 쪽잠 1분이 끝나 1차 알림이 울리는 상태
+    private func reachNapAlert(_ d: Driver) {
+        d.startMonitoring()
+        _ = d.session.startNap(minutes: 1, alarmAuthorized: true, at: d.time)
+        d.run(60)
+        _ = d.session.alarmSoundBegan(at: d.time)
+    }
+
+    func test_미션을_마치면_2초_뒤_자동으로_모니터링에_돌아와_보정한다() {
+        let d = Driver()
+        reachMissionDone(d)                 // 마지막 단계를 마치고 0.3초쯤 지난 상태
+        XCTAssertEqual(d.session.phase, .missionDone)
+        d.run(1.2)
+        XCTAssertEqual(d.session.phase, .missionDone)
+        d.run(0.7)
+        XCTAssertEqual(d.session.phase, .monitoring)
+        XCTAssertTrue(d.session.isCalibrating)
+    }
+
+    func test_이어가기를_눌러_먼저_돌아오면_다시_보정하지_않는다() {
+        let d = Driver()
+        reachMissionDone(d)
+        _ = d.session.finishMission(at: d.time)
+        d.run(3.3)
+        _ = d.session.finishMission(at: d.time)     // 이미 돌아온 뒤의 호출
+        XCTAssertFalse(d.session.isCalibrating)
+    }
+
+    func test_보정_중에는_꾸벅임을_세지_않고_새_자세가_기준이_된다() {
+        let d = Driver()
+        d.startMonitoring()
+        _ = d.session.startNap(minutes: 10, alarmAuthorized: true, at: d.time)
+        _ = d.session.cancelNap(at: d.time)
+        XCTAssertTrue(d.session.isCalibrating)
+        d.run(3.2, pitch: -30)              // 30도 숙인 자세가 새 정면
+        XCTAssertEqual(d.session.nodCount, 0)
+        d.run(0.1, pitch: -55)
+        d.run(0.1, pitch: -30)
+        XCTAssertEqual(d.session.nodCount, 1)
+    }
+
+    func test_쪽잠_알림을_끄면_보정한_뒤_15분_추가_탐지() {
+        let d = Driver()
+        reachNapAlert(d)
+        _ = d.session.dismissAlert(at: d.time)
+        XCTAssertEqual(d.session.phase, .extraDetection)
+        XCTAssertTrue(d.session.isCalibrating)
+        d.run(2.9, pitch: -30)
+        XCTAssertEqual(d.session.stillSeconds, 0)                       // 보정 중에는 세지 않는다
+        XCTAssertEqual(d.session.extraRemaining, 900, accuracy: 0.2)
+        d.run(10.1, pitch: -30)
+        XCTAssertEqual(d.session.stillSeconds, 10, accuracy: 0.3)
+        XCTAssertEqual(d.session.extraRemaining, 890, accuracy: 0.3)
+        d.run(0.1, pitch: -55)                                          // 새 기준에서 꾸벅임
+        d.run(0.1, pitch: -30)
+        XCTAssertEqual(d.session.nodCount, 1)
+    }
+
+    func test_쪽잠_알람을_시스템_화면에서_꺼도_보정한_뒤_추가_탐지() {
+        let d = Driver()
+        d.startMonitoring()
+        _ = d.session.startNap(minutes: 1, alarmAuthorized: true, at: d.time)
+        d.run(60)
+        _ = d.session.systemAlarmDismissed(at: d.time)      // 알림음 시작 신호 전에 끔
+        XCTAssertEqual(d.session.phase, .extraDetection)
+        d.run(0.2)
+        XCTAssertTrue(d.session.isCalibrating)
+    }
+
+    func test_모니터링_알림을_끄면_보정_없이_추가_탐지() {
+        let d = Driver()
+        d.reachAlert()
+        _ = d.session.dismissAlert(at: d.time)
+        d.run(0.2)
+        XCTAssertFalse(d.session.isCalibrating)
+    }
+
+    func test_쪽잠_알림에_반응이_없으면_안내_3초_동안_보정하고_그_기준으로_미션() {
+        let d = Driver()
+        reachNapAlert(d)
+        d.run(10.1, roll: 20)
+        XCTAssertEqual(d.session.phase, .gap)
+        XCTAssertTrue(d.session.isCalibrating)
+        d.run(3.1, roll: 20)                // 20도 기운 자세가 정면
+        XCTAssertEqual(d.session.phase, .mission)
+        d.run(0.2, roll: 20)
+        XCTAssertEqual(d.session.missionRoll, 0, accuracy: 0.5)
+    }
+
+    func test_모니터링_알림에_반응이_없으면_안내_중에_보정하지_않는다() {
+        let d = Driver()
+        d.reachAlert()
+        d.run(10.1)
+        XCTAssertEqual(d.session.phase, .gap)
+        XCTAssertFalse(d.session.isCalibrating)
+    }
+
+    func test_쪽잠_뒤_모니터링에서_울린_알림에는_보정을_넣지_않는다() {
+        let d = Driver()
+        reachNapAlert(d)
+        _ = d.session.dismissAlert(at: d.time)
+        d.run(904, acceleration: 0.2)       // 보정 3초 + 15분을 움직이며 무사히 마친다
+        XCTAssertEqual(d.session.phase, .monitoring)
+        d.nod(4)
+        _ = d.session.alarmSoundBegan(at: d.time)
+        _ = d.session.dismissAlert(at: d.time)
+        d.run(0.2)
+        XCTAssertFalse(d.session.isCalibrating)
     }
 
     // MARK: 연결 끊김 / 중지
