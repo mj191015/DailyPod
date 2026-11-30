@@ -53,6 +53,9 @@ enum DailyPodRules {
     /// 움직임 판정: 가속도(g) 또는 자세 변화가 이 값을 넘으면 "움직였다"
     static let movementAcceleration: Double = 0.06
     static let movementDegrees: Double = 6
+    /// 개발자용: 자세 변화를 몇 초 전 값과 비교할지. 실기기에서 시험할 때 이 값만 바꾼다 (예: 1).
+    /// 기본 0.02초(20ms)는 직전 센서 값과 비교한다. 사용자 설정에는 노출하지 않는다
+    static let movementCompareInterval: TimeInterval = 0.02
 
     /// 미션 판정: 목표 roll과 이 각도 이내면 자세를 유지한 것으로 본다. roll 부호가 반대면 `missionRollSign`만 바꾼다
     static let missionToleranceDegrees: Double = 10

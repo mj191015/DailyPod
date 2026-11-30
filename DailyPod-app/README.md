@@ -29,7 +29,7 @@ Swift의 단위 테스트 도구인 **XCTest**를 써요. Xcode에 들어 있어
 | 테스트 파일 | 테스트 대상 | 내용 |
 |---|---|---|
 | `NodDetectorTests.swift` | `DailyPod/NodDetector.swift` | 꾸벅임 판정 (18도 이상 앞으로 숙였다가 8도 이내로 돌아오면 1회, 뒤·좌·우는 제외, 2분 안에 4회면 졸음) |
-| `MovementDetectorTests.swift` | `DailyPod/MovementDetector.swift` | 추가 탐지의 움직임 판정 (가속도 0.06g, 자세 변화 6도) |
+| `MovementDetectorTests.swift` | `DailyPod/MovementDetector.swift` | 추가 탐지의 움직임 판정 (가속도 0.06g, 자세 변화 6도, 비교 간격 기본 20ms) |
 | `StretchMissionTests.swift` | `DailyPod/StretchMission.swift` | 스트레칭 미션 단계, 목표 각도, 안내 문구 |
 | `NapTimeTests.swift` | `DailyPod/NapTime.swift`, `DailyPod/DailyPodSettings.swift` | 쪽잠 시간 1~60분 보정, 시간 표시(MM:SS), 설정값 범위·시간 문구·저장값 이전 |
 | `DailyPodSessionTests.swift` | `DailyPod/DailyPodSession.swift` | 상태 전환 흐름 (모니터링, 1차 알림, 추가 탐지, 스트레칭 미션, 쪽잠, 연결 끊김). 시각을 직접 넣어 기다리지 않고 시험 |

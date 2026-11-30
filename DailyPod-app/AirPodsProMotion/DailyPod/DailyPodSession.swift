@@ -169,7 +169,7 @@ final class DailyPodSession {
         case .extraDetection:
             effects += detectNod(d, at: time)
             // 추가 탐지의 미동 시간은 움직임이 확인되면 초기화한다
-            if movementDetector.isMoving(pitch: d.pitch, acceleration: d.acceleration) { stillSeconds = 0 }
+            if movementDetector.isMoving(pitch: d.pitch, acceleration: d.acceleration, at: d.timestamp) { stillSeconds = 0 }
         case .mission:
             effects += judgeMission(d)
         default:
