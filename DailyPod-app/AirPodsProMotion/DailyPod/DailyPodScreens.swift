@@ -66,6 +66,12 @@ struct StartView: View {
                 }
             }
 
+            // 모션 권한이 없으면 연결 여부를 알 수 없으므로 권한이 있을 때만 안내한다
+            if perms.motion == .granted && !store.airPods.isConnected {
+                Text("AirPods를 연결해야 시작할 수 있어요.")
+                    .font(.footnote).foregroundStyle(DP.textSecondary).padding(.top, DP.Space.m).padding(.leading, DP.Space.l)
+            }
+
             if perms.motion == .denied || perms.alarm == .denied || perms.location == .denied {
                 Text("모션, 알람, 위치를 모두 허용해야 시작할 수 있어요.")
                     .font(.footnote).foregroundStyle(DP.textSecondary).padding(.top, DP.Space.m).padding(.leading, DP.Space.l)

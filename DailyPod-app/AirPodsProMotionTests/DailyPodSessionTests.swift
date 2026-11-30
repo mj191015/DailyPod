@@ -47,7 +47,7 @@ private final class Driver {
 
     /// 정면(0도)으로 보정까지 마친다
     func startMonitoring() {
-        effects += session.start(at: time)
+        effects += session.start(airPodsConnected: true, at: time)
         run(3.2)
         effects = []
     }
@@ -73,9 +73,17 @@ final class DailyPodSessionTests: XCTestCase {
 
     // MARK: 모니터링
 
+    func test_AirPods가_연결돼_있지_않으면_시작하지_않는다() {
+        let d = Driver()
+        XCTAssertEqual(d.session.start(airPodsConnected: false, at: d.time), [])
+        XCTAssertEqual(d.session.phase, .idle)
+        _ = d.session.start(airPodsConnected: true, at: d.time)    // 연결하면 시작할 수 있다
+        XCTAssertEqual(d.session.phase, .monitoring)
+    }
+
     func test_시작하면_모니터링이고_3초_동안_보정한다() {
         let d = Driver()
-        d.effects += d.session.start(at: d.time)
+        d.effects += d.session.start(airPodsConnected: true, at: d.time)
         XCTAssertEqual(d.session.phase, .monitoring)
         XCTAssertTrue(d.session.isCalibrating)
         d.run(3.2)
@@ -84,7 +92,7 @@ final class DailyPodSessionTests: XCTestCase {
 
     func test_보정한_자세를_기준으로_꾸벅임을_센다() {
         let d = Driver()
-        _ = d.session.start(at: d.time)
+        _ = d.session.start(airPodsConnected: true, at: d.time)
         d.run(3.2, pitch: -30)                  // 30도 숙인 자세가 정면
         d.run(0.1, pitch: -55)
         d.run(0.1, pitch: -30)

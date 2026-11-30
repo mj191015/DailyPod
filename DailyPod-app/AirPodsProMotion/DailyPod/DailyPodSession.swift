@@ -108,7 +108,9 @@ final class DailyPodSession {
 
     // MARK: 시작 / 종료
 
-    func start(at time: Date) -> [DailyPodEffect] {
+    /// AirPods가 연결돼 있지 않으면 시작하지 않는다
+    func start(airPodsConnected: Bool, at time: Date) -> [DailyPodEffect] {
+        guard airPodsConnected else { return [] }
         monitoringStart = time
         calibrationEnd = time.addingTimeInterval(config().calibration)
         nodTimes = []

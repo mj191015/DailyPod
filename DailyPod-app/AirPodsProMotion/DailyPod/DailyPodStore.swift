@@ -281,7 +281,7 @@ final class DailyPodStore {
     }
 
     func beginSession() async {
-        // 아직 답하지 않은 권한만 다시 묻고, 하나라도 허용되지 않으면 시작하지 않는다
+        // 아직 답하지 않은 권한만 다시 묻고, 하나라도 허용되지 않거나 AirPods가 연결돼 있지 않으면 시작하지 않는다
         permissions.refresh()
         await permissions.requestAlarm()
         permissions.requestLocation()
@@ -293,11 +293,16 @@ final class DailyPodStore {
         permissions.refresh()
         airPods.startConnectionUpdates()
         guard permissions.requiredGranted else { return }
+        // 모션 권한을 방금 받았다면 연결 알림이 조금 뒤에 오므로 최대 2초 기다린다
+        for _ in 0..<20 where !airPods.isConnected {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
         startMonitoring()
     }
 
     func startMonitoring() {
-        perform(session.start(at: Date()))
+        perform(session.start(airPodsConnected: airPods.isConnected, at: Date()))
+        guard session.phase == .monitoring else { return }
         startKeepAlive()
         airPods.onConnectionChange = { [weak self] connected in
             guard let self else { return }
