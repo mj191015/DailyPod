@@ -33,10 +33,6 @@ struct SettingsView: View {
     @AppStorage(DPSettings.windowKey) private var windowMinutes = DPSettings.defaultWindow
     @AppStorage(DPSettings.limitKey) private var limit = DPSettings.defaultLimit
 
-    private let presets: [(name: String, minutes: Int, count: Int)] = [
-        ("빠르게", 1, 3), ("기본", 2, 4), ("여유 있게", 3, 5)
-    ]
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DP.Space.xl) {
@@ -48,24 +44,6 @@ struct SettingsView: View {
                     Text("\(windowMinutes)분 안에 \(limit)번 꾸벅이면 졸음으로 판단해요.")
                         .font(.title3.weight(.medium)).foregroundStyle(DP.textPrimary)
                         .padding(.leading, DP.Space.l)
-                }
-
-                HStack(spacing: DP.Space.m) {
-                    ForEach(presets, id: \.name) { preset in
-                        let selected = windowMinutes == preset.minutes && limit == preset.count
-                        Button {
-                            windowMinutes = preset.minutes
-                            limit = preset.count
-                        } label: {
-                            Text(preset.name)
-                                .font(.callout.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .foregroundStyle(selected ? Color.black : DP.textPrimary)
-                                .background(selected ? Color.white : DP.surface,
-                                            in: RoundedRectangle(cornerRadius: DP.radius, style: .continuous))
-                        }
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                    }
                 }
 
                 DPList {
