@@ -16,6 +16,12 @@ enum DPSettings {
     static let defaultWindow = 2
     static let defaultLimit = 4
 
+    /// 발표 시연용. 평소에는 꺼 둔다
+    static let demoStillKey = "dp.demoStill10s"
+    static let demoSpeakerKey = "dp.demoSpeaker"
+    static var demoStill: Bool { UserDefaults.standard.bool(forKey: demoStillKey) }
+    static var demoSpeaker: Bool { UserDefaults.standard.bool(forKey: demoSpeakerKey) }
+
     static func clamp(_ value: Int, _ range: ClosedRange<Int>) -> Int {
         min(max(value, range.lowerBound), range.upperBound)
     }
@@ -32,6 +38,8 @@ enum DPSettings {
 struct SettingsView: View {
     @AppStorage(DPSettings.windowKey) private var windowMinutes = DPSettings.defaultWindow
     @AppStorage(DPSettings.limitKey) private var limit = DPSettings.defaultLimit
+    @AppStorage(DPSettings.demoStillKey) private var demoStill = false
+    @AppStorage(DPSettings.demoSpeakerKey) private var demoSpeaker = false
 
     var body: some View {
         ScrollView {
@@ -63,9 +71,30 @@ struct SettingsView: View {
                     limit = DPSettings.defaultLimit
                 }
                 .font(.subheadline.weight(.semibold)).foregroundStyle(DP.accent).padding(.leading, DP.Space.l)
+
+                VStack(alignment: .leading, spacing: DP.Space.s) {
+                    Text("발표용").font(.footnote.weight(.semibold)).foregroundStyle(DP.textSecondary)
+                        .textCase(.uppercase).padding(.leading, DP.Space.l)
+                    DPList {
+                        toggleRow(title: "미동 감지 10초", isOn: $demoStill, showDivider: true)
+                        toggleRow(title: "알림 소리를 폰 스피커로", isOn: $demoSpeaker, showDivider: false)
+                    }
+                    Text("시연할 때만 켜 주세요. 평소에는 꺼 두세요.")
+                        .font(.footnote).foregroundStyle(DP.textSecondary).padding(.leading, DP.Space.l)
+                }
             }
             .padding(.horizontal, DP.sideMargin)
             .padding(.vertical, DP.Space.xl)
+        }
+    }
+
+    private func toggleRow(title: String, isOn: Binding<Bool>, showDivider: Bool) -> some View {
+        VStack(spacing: 0) {
+            Toggle(title, isOn: isOn)
+                .font(.body).foregroundStyle(DP.textPrimary)
+                .tint(DP.accent)
+                .padding(.horizontal, DP.Space.l).frame(minHeight: 60)
+            if showDivider { Rectangle().fill(DP.divider).frame(height: 0.5).padding(.leading, DP.Space.l) }
         }
     }
 

@@ -32,9 +32,10 @@ enum DailyPodRules {
     #if DEBUG
     /// 테스트용: `-dp-fast` 실행 인자를 주면 추가 탐지를 1분, 미동 판정을 30초로 줄인다
     static let fast = ProcessInfo.processInfo.arguments.contains("-dp-fast")
-    static let stillLimitSeconds: TimeInterval = fast ? 30 : 10 * 60
+    static var stillLimitSeconds: TimeInterval { DPSettings.demoStill ? 10 : (fast ? 30 : 10 * 60) }
     #else
-    static let stillLimitSeconds: TimeInterval = 10 * 60
+    /// 발표용 설정에서 "미동 감지 10초"를 켜면 10초 (설정 탭)
+    static var stillLimitSeconds: TimeInterval { DPSettings.demoStill ? 10 : 10 * 60 }
     #endif
 
     static let napPresets = [10, 15, 30, 60]

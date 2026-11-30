@@ -49,7 +49,11 @@ final class EarTonePlayer {
     nonisolated(unsafe) static var preferBluetooth = false
 
     nonisolated static func applyCategory(_ session: AVAudioSession) {
-        if preferBluetooth {
+        if DPSettings.demoSpeaker {
+            // 발표용: AirPods를 끼고 있어도 소리는 폰 스피커로
+            try? session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .mixWithOthers])
+            try? session.overrideOutputAudioPort(.speaker)
+        } else if preferBluetooth {
             try? session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothA2DP, .mixWithOthers])
         } else {
             try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
@@ -58,6 +62,7 @@ final class EarTonePlayer {
 
     /// 출력이 스피커로 바뀌었으면 AirPods로 되돌려 달라고 요청한다
     private func pullBackToAirPods() {
+        guard !DPSettings.demoSpeaker else { return }
         let session = AVAudioSession.sharedInstance()
         let onSpeaker = session.currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
         guard onSpeaker, interruptionBegan || toneActive else { return }
@@ -282,7 +287,10 @@ final class AlarmService {
     }
 
     /// 스트레칭 미션 동안 AirPods로 깨우는 음악을 반복해서 튼다 (`stop()`으로 바로 멈춘다)
-    func playMissionMusic() { ear.play(mission: true) }
+    func playMissionMusic() {
+        _ = EarTonePlayer.isEarphoneRoute()   // 오디오 세션 설정을 다시 적용한다 (발표용 스피커 설정 포함)
+        ear.play(mission: true)
+    }
 
     func startStandby() { ear.startStandby() }
     func stopStandby() { ear.stopStandby() }
@@ -297,9 +305,10 @@ final class AlarmService {
         EarTonePlayer.preferBluetooth = false
         guard isAuthorized else { onAlertBegan?(); return }   // 알람 권한이 없으면 앱 화면만 띄운다
         // 쪽잠처럼 한참 뒤에 울리는 알람은 예약할 때 AirPods를 안 끼고 있었어도 울릴 때 이어폰으로만 나게 한다
-        let earMode = seconds <= 1
+        // 발표용 설정이 켜져 있으면 AirPods를 끼고 있어도 알람키트가 폰 스피커로 울린다
+        let earMode = DPSettings.demoSpeaker ? false : (seconds <= 1
             ? EarTonePlayer.isEarphoneRoute()
-            : canPlayInBackground
+            : canPlayInBackground)
         if earMode && seconds <= 1 && UIApplication.shared.applicationState == .active {
             // 앱이 켜져 있으면 앱 안의 X 버튼으로 끌 수 있으므로 시스템 알람 없이 소리만 낸다 (끊김 없음)
             ear.play()
