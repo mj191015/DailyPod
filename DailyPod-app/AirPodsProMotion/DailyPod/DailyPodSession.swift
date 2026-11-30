@@ -157,14 +157,27 @@ final class DailyPodSession {
         }
         guard airPodsDisconnected else { return [] }
         airPodsDisconnected = false
-        // 모니터링 중 다시 연결되면 정면 기준을 새로 잡고 이어서 감지한다
-        if phase == .monitoring {
-            startCalibration(for: .monitoring, until: time.addingTimeInterval(config().calibration))
+        lastSampleAt = time   // 연결 알림이 센서 값보다 먼저 와도 바로 다시 끊김으로 보지 않는다
+        // 모니터링·추가 탐지 중이었다면 전부 초기화하고 처음부터. 이미 울리기로 한 알림은 그대로 둔다
+        if isWatching && !alertPending {
+            restartMonitoring(at: time)
         } else {
             nodDetector.reset()
             movementDetector.reset()
         }
         return [.clearDisconnectWarning]
+    }
+
+    /// 모니터링이나 추가 탐지처럼 졸음을 지켜보는 상태
+    private var isWatching: Bool { phase == .monitoring || phase == .extraDetection }
+
+    /// 기록을 지우고 3초 정면 보정부터 모니터링을 다시 시작한다
+    private func restartMonitoring(at time: Date) {
+        nodTimes = []
+        stillSeconds = 0
+        monitoringStart = time
+        startCalibration(for: .monitoring, until: time.addingTimeInterval(config().calibration))
+        phase = .monitoring
     }
 
     // MARK: 센서 값
@@ -233,7 +246,7 @@ final class DailyPodSession {
     // MARK: 쪽잠
 
     /// 쪽잠은 모니터링을 시작한 뒤에만 잘 수 있다
-    var canStartNap: Bool { phase == .monitoring || phase == .extraDetection }
+    var canStartNap: Bool { isWatching }
 
     /// 추가 탐지 중이었다면 추가 탐지를 끝낸다.
     /// 알람 권한이 없으면 예약하지 않고, 끝나는 시각에 `tick`이 바로 울린다
@@ -335,11 +348,7 @@ final class DailyPodSession {
     /// "공부 이어가기" 버튼, 또는 완료 화면 2초 뒤
     func finishMission(at time: Date) -> [DailyPodEffect] {
         guard phase == .missionDone else { return [] }
-        nodTimes = []
-        stillSeconds = 0
-        monitoringStart = time
-        startCalibration(for: .monitoring, until: time.addingTimeInterval(config().calibration))
-        phase = .monitoring
+        restartMonitoring(at: time)
         return []
     }
 
@@ -353,6 +362,12 @@ final class DailyPodSession {
         // AirPods를 귀에서 빼면 연결 끊김 신호가 안 오고 센서 값만 끊긴다
         if phase != .idle, !airPodsDisconnected, !ignoresSensorSilence, now.timeIntervalSince(lastSampleAt) > 2 {
             effects += connectionChanged(false, at: time)
+        }
+
+        // 끊긴 동안에는 감지하지 못하므로 미동과 추가 탐지 시간을 멈춘다. 꾸벅임 기록은 다시 연결할 때 지운다
+        if airPodsDisconnected && isWatching {
+            if phase == .extraDetection { extraEnd += dt }
+            return effects
         }
 
         switch phase {
@@ -382,7 +397,8 @@ final class DailyPodSession {
             if isCalibrating { break }
             pruneNods()
             stillSeconds += dt
-            if stillSeconds >= config().stillLimit {
+            // AirPods를 막 뺐다면 아직 끊김으로 판단하기 전일 수 있어, 센서 값이 들어오고 있을 때만 시작한다
+            if stillSeconds >= config().stillLimit && now.timeIntervalSince(lastSampleAt) <= 0.5 {
                 effects += startMission()
             } else if now >= extraEnd {
                 nodTimes = []

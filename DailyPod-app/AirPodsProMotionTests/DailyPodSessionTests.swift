@@ -441,6 +441,77 @@ final class DailyPodSessionTests: XCTestCase {
         XCTAssertFalse(d.session.airPodsDisconnected)
     }
 
+    func test_추가_탐지_중_끊기면_미동과_15분이_멈추고_미션이_시작되지_않는다() {
+        let d = Driver()
+        d.reachAlert()
+        _ = d.session.dismissAlert(at: d.time)
+        d.run(100)
+        d.run(2.2, sensor: false)           // 끊김으로 판단
+        let still = d.session.stillSeconds
+        let remaining = d.session.extraRemaining
+        _ = d.take()
+        d.run(1200, sensor: false)          // 미동 10분과 추가 탐지 15분을 훌쩍 넘긴다
+        XCTAssertEqual(d.session.phase, .extraDetection)
+        XCTAssertEqual(d.session.stillSeconds, still)
+        XCTAssertEqual(d.session.extraRemaining, remaining, accuracy: 0.2)
+        XCTAssertEqual(d.take(), [])
+    }
+
+    func test_미동_시간이_거의_찼을_때_빼도_미션이_시작되지_않는다() {
+        let d = Driver()
+        d.reachAlert()
+        _ = d.session.dismissAlert(at: d.time)
+        d.run(599)                          // 미동 10분에 1초 모자란다
+        d.run(30, sensor: false)            // 뺀다
+        XCTAssertEqual(d.session.phase, .extraDetection)
+    }
+
+    func test_추가_탐지_중_다시_연결하면_전부_초기화하고_보정_뒤_모니터링() {
+        let d = Driver()
+        d.reachAlert()
+        _ = d.session.dismissAlert(at: d.time)
+        d.run(100)
+        d.nod(2)
+        d.run(5, sensor: false)
+        d.run(0.2)                          // 다시 착용
+        XCTAssertEqual(d.session.phase, .monitoring)
+        XCTAssertEqual(d.session.nodCount, 0)
+        XCTAssertEqual(d.session.stillSeconds, 0)
+        XCTAssertTrue(d.session.isCalibrating)
+    }
+
+    func test_모니터링_중_다시_연결하면_꾸벅임_기록을_지운다() {
+        let d = Driver()
+        d.startMonitoring()
+        d.nod(3)
+        d.run(5, sensor: false)
+        d.run(0.2)
+        XCTAssertEqual(d.session.nodCount, 0)
+        XCTAssertTrue(d.session.isCalibrating)
+    }
+
+    func test_연결_알림이_센서_값보다_먼저_와도_다시_끊김으로_보지_않는다() {
+        let d = Driver()
+        d.startMonitoring()
+        d.run(5, sensor: false)
+        _ = d.take()
+        _ = d.session.connectionChanged(true, at: d.time)
+        d.run(1, sensor: false)             // 첫 센서 값이 아직 안 왔다
+        XCTAssertFalse(d.session.airPodsDisconnected)
+        XCTAssertEqual(d.take(), [])
+    }
+
+    func test_알림을_울리기로_한_뒤_끊겼다_연결돼도_알림은_이어진다() {
+        let d = Driver()
+        d.startMonitoring()
+        d.nod(4)                            // 알림음 시작 전
+        _ = d.session.connectionChanged(false, at: d.time)
+        _ = d.session.connectionChanged(true, at: d.time)
+        _ = d.session.alarmSoundBegan(at: d.time)
+        XCTAssertEqual(d.session.phase, .alert1)
+        XCTAssertEqual(d.session.nodCount, 4)
+    }
+
     func test_시작_전에는_연결_변화를_무시한다() {
         let d = Driver()
         XCTAssertEqual(d.session.connectionChanged(false, at: d.time), [])
