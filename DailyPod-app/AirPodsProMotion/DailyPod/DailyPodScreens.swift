@@ -258,7 +258,7 @@ struct NapView: View {
         }
     }
 
-    private var canStart: Bool { store.phase == .monitoring }
+    private var canStart: Bool { store.canStartNap }
 
     /// 입력이 비었거나 범위를 벗어나면 1~60분으로 맞춘다
     private func commitText() {
@@ -327,6 +327,9 @@ struct NapView: View {
                 .opacity(canStart ? 1 : 0.4)
             if !canStart {
                 Text("모니터링을 시작한 뒤에 쪽잠을 잘 수 있어요")
+                    .font(.footnote).foregroundStyle(DP.textSecondary).frame(maxWidth: .infinity)
+            } else if store.phase == .extraDetection {
+                Text("쪽잠을 시작하면 추가 탐지가 끝나요")
                     .font(.footnote).foregroundStyle(DP.textSecondary).frame(maxWidth: .infinity)
             }
         }

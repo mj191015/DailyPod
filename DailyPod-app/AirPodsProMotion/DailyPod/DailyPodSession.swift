@@ -216,11 +216,18 @@ final class DailyPodSession {
 
     // MARK: 쪽잠
 
+    /// 쪽잠은 모니터링을 시작한 뒤에만 잘 수 있다
+    var canStartNap: Bool { phase == .monitoring || phase == .extraDetection }
+
+    /// 추가 탐지 중이었다면 추가 탐지를 끝낸다.
     /// 알람 권한이 없으면 예약하지 않고, 끝나는 시각에 `tick`이 바로 울린다
     func startNap(minutes: Int, alarmAuthorized: Bool, at time: Date) -> [DailyPodEffect] {
-        guard phase == .monitoring else { return [] }
+        guard canStartNap else { return [] }
         let duration = TimeInterval(minutes * 60)
         nodTimes = []
+        stillSeconds = 0
+        nodDetector.reset()
+        movementDetector.reset()
         napEnd = time.addingTimeInterval(duration)
         napAlarmScheduled = alarmAuthorized
         phase = .napping

@@ -263,12 +263,38 @@ final class DailyPodSessionTests: XCTestCase {
         XCTAssertEqual(d.session.phase, .monitoring)
     }
 
-    func test_추가_탐지_중에는_쪽잠을_시작할_수_없다() {
+    func test_추가_탐지_중에_쪽잠을_시작하면_추가_탐지가_끝나고_기록이_초기화된다() {
         let d = Driver()
         d.reachAlert()
         _ = d.session.dismissAlert(at: d.time)
+        d.run(100)                      // 미동 시간이 쌓인다
+        d.nod(2)
+        XCTAssertTrue(d.session.canStartNap)
+        XCTAssertEqual(d.session.startNap(minutes: 20, alarmAuthorized: true, at: d.time), [.scheduleNapAlarm(1200)])
+        XCTAssertEqual(d.session.phase, .napping)
+        XCTAssertEqual(d.session.nodCount, 0)
+        XCTAssertEqual(d.session.stillSeconds, 0)
+        d.run(900)                      // 원래 추가 탐지가 끝날 시각이 지나도 쪽잠이 이어진다
+        XCTAssertEqual(d.session.phase, .napping)
+        _ = d.session.cancelNap()
+        XCTAssertEqual(d.session.phase, .monitoring)
+    }
+
+    func test_숙인_채_쪽잠을_시작했다_취소해도_고개를_들_때_세지_않는다() {
+        let d = Driver()
+        d.startMonitoring()
+        d.run(0.1, pitch: -25)          // 숙인 상태
+        _ = d.session.startNap(minutes: 10, alarmAuthorized: true, at: d.time)
+        _ = d.session.cancelNap()
+        d.run(0.1)
+        XCTAssertEqual(d.session.nodCount, 0)
+    }
+
+    func test_모니터링을_시작하지_않으면_쪽잠을_시작할_수_없다() {
+        let d = Driver()
+        XCTAssertFalse(d.session.canStartNap)
         XCTAssertEqual(d.session.startNap(minutes: 10, alarmAuthorized: true, at: d.time), [])
-        XCTAssertEqual(d.session.phase, .extraDetection)
+        XCTAssertEqual(d.session.phase, .idle)
     }
 
     // MARK: 연결 끊김 / 중지

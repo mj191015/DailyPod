@@ -249,6 +249,7 @@ final class DailyPodStore {
     // MARK: 화면이 읽는 값
 
     var phase: DailyPodPhase { session.phase }
+    var canStartNap: Bool { session.canStartNap }
     var nodCount: Int { session.nodCount }
     var isCalibrating: Bool { session.isCalibrating }
     var calibrationSecondsLeft: Int { session.calibrationSecondsLeft }
