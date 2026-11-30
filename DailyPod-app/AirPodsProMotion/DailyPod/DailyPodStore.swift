@@ -18,7 +18,7 @@ import AlarmKit
 enum DailyPodRules {
     /// 졸음 판정: 최근 `nodWindow` 안에 꾸벅임 `nodLimit`회 (중간발표·기존 데모 기준)
     /// 사용자가 설정 탭에서 바꿀 수 있다 (`DPSettings`)
-    static var nodWindow: TimeInterval { TimeInterval(DPSettings.nodWindowMinutes * 60) }
+    static var nodWindow: TimeInterval { TimeInterval(DPSettings.nodWindowSeconds) }
     static var nodLimit: Int { DPSettings.nodLimit }
 
     static let calibrationSeconds: TimeInterval = 3
@@ -32,10 +32,10 @@ enum DailyPodRules {
     #if DEBUG
     /// 테스트용: `-dp-fast` 실행 인자를 주면 추가 탐지를 1분, 미동 판정을 30초로 줄인다
     static let fast = ProcessInfo.processInfo.arguments.contains("-dp-fast")
-    static var stillLimitSeconds: TimeInterval { DPSettings.demoStill ? 10 : (fast ? 30 : 10 * 60) }
+    static var stillLimitSeconds: TimeInterval { fast ? 30 : TimeInterval(DPSettings.stillSeconds) }
     #else
-    /// 발표용 설정에서 "미동 감지 10초"를 켜면 10초 (설정 탭)
-    static var stillLimitSeconds: TimeInterval { DPSettings.demoStill ? 10 : 10 * 60 }
+    /// 사용자가 설정 탭에서 바꿀 수 있다 (`DPSettings`)
+    static var stillLimitSeconds: TimeInterval { TimeInterval(DPSettings.stillSeconds) }
     #endif
 
     static let napPresets = [10, 15, 30, 60]
@@ -71,7 +71,7 @@ enum DailyPodRules {
                            seconds: k.hold, targetRoll: k.roll * 180 / .pi)
     }
 
-    static var nodWindowText: String { "\(Int(nodWindow / 60))분" }
+    static var nodWindowText: String { DPSettings.durationText(Int(nodWindow)) }
 }
 
 // MARK: - 상태
@@ -215,6 +215,7 @@ final class DailyPodStore {
     @ObservationIgnored private var keepAlive: CLLocationManager?
 
     init() {
+        DPSettings.migrate()
         alarm.onDismissed = { [weak self] in
             guard let self else { return }
             perform(session.systemAlarmDismissed(at: Date()))
