@@ -106,25 +106,32 @@ private struct AirPodsWarning: View {
 
     var body: some View {
         if store.airPodsDisconnected && store.phase != .idle {
-            ZStack {
-                Color.black.opacity(0.75).ignoresSafeArea()
+            // 1차 알림에서는 X 버튼이 가려지지 않게 화면을 덮지 않고 위쪽에 띄운다
+            let atTop = store.phase == .alert1
+            ZStack(alignment: atTop ? .top : .center) {
+                if !atTop { Color.black.opacity(0.75).ignoresSafeArea() }
                 VStack(spacing: DP.Space.l) {
-                    Image(systemName: "airpodspro")
-                        .font(.system(size: 72))
+                    if !atTop {
+                        Image(systemName: "airpodspro")
+                            .font(.system(size: 72))
+                    }
                     Text("AirPods를 착용해 주세요")
-                        .font(.title.bold())
+                        .font(atTop ? .headline : .title.bold())
                         .multilineTextAlignment(.center)
-                    Text("AirPods가 빠졌거나 연결이 끊겨서\n지금은 졸음을 감지하지 못해요")
-                        .font(.body)
-                        .multilineTextAlignment(.center)
-                        .opacity(0.9)
+                    if !atTop {
+                        Text("AirPods가 빠졌거나 연결이 끊겨서\n지금은 졸음을 감지하지 못해요")
+                            .font(.body)
+                            .multilineTextAlignment(.center)
+                            .opacity(0.9)
+                    }
                 }
                 .foregroundStyle(.white)
-                .padding(DP.Space.xl)
+                .padding(atTop ? DP.Space.m : DP.Space.xl)
                 .frame(maxWidth: .infinity)
                 .background(DP.danger, in: RoundedRectangle(cornerRadius: DP.radius, style: .continuous))
                 .padding(.horizontal, DP.sideMargin)
             }
+            .frame(maxHeight: .infinity, alignment: atTop ? .top : .center)
             .allowsHitTesting(false)
             .transition(.opacity)
         }

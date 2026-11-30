@@ -109,7 +109,8 @@ struct MissionView: View {
             VStack(spacing: DP.Space.xl) {
                 VStack(spacing: DP.Space.s) {
                     Text("스트레칭 미션").font(.subheadline.weight(.semibold)).foregroundStyle(DP.missionAccent)
-                    Text(store.missionStepIndex < steps.count ? steps[store.missionStepIndex].text : "")
+                    Text(store.isCalibrating ? "정면을 바라봐 주세요 · \(store.calibrationSecondsLeft)초"
+                         : (store.missionStepIndex < steps.count ? steps[store.missionStepIndex].text : ""))
                         .font(.system(size: 32, weight: .bold)).foregroundStyle(DP.missionText)
                         .multilineTextAlignment(.center)
                 }
@@ -126,7 +127,8 @@ struct MissionView: View {
                 }
 
                 VStack(spacing: DP.Space.m) {
-                    Text("주황색 머리 모양에 맞춰 고개를 기울여 보세요.\n동작을 마치면 소리가 멈춰요.")
+                    Text(store.isCalibrating ? "똑바로 앉아 정면을 보면\n미션이 처음부터 다시 시작돼요."
+                         : "주황색 머리 모양에 맞춰 고개를 기울여 보세요.\n동작을 마치면 소리가 멈춰요.")
                         .font(.footnote).foregroundStyle(DP.missionMuted).multilineTextAlignment(.center)
                     ProgressBar(progress: progress, height: 4, track: Color.white.opacity(0.12), color: DP.missionAccent)
                 }

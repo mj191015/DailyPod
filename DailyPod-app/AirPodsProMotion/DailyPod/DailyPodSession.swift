@@ -80,7 +80,7 @@ final class DailyPodSession {
     @ObservationIgnored private var baselinePitch = 0.0
     @ObservationIgnored private var baselineRoll = 0.0
     @ObservationIgnored private var calibrationSamples: [(pitch: Double, roll: Double)] = []
-    /// 지금 보정을 하고 있는(했던) 상태. 모니터링, 쪽잠 뒤의 추가 탐지, 쪽잠 뒤의 3초 안내
+    /// 지금 보정을 하고 있는(했던) 상태. 모니터링, 쪽잠 뒤의 추가 탐지와 3초 안내, 재연결한 스트레칭 미션
     @ObservationIgnored private var calibrationPhase = DailyPodPhase.monitoring
     /// 지금의 1차 알림이 쪽잠 종료 알림인지
     @ObservationIgnored private var alertFromNap = false
@@ -110,8 +110,9 @@ final class DailyPodSession {
     /// 보정 중에는 아직 줄어들지 않는다
     var extraRemaining: TimeInterval { min(config().extraDetection, max(0, extraEnd.timeIntervalSince(now))) }
 
+    /// 보정 중에는 정면을 보여 준다
     var missionTargetRoll: Double {
-        missionStepIndex < DailyPodRules.missionSteps.count ? DailyPodRules.missionSteps[missionStepIndex].targetRoll : 0
+        !isCalibrating && missionStepIndex < DailyPodRules.missionSteps.count ? DailyPodRules.missionSteps[missionStepIndex].targetRoll : 0
     }
 
     // MARK: 시작 / 종료
@@ -158,7 +159,14 @@ final class DailyPodSession {
         guard airPodsDisconnected else { return [] }
         airPodsDisconnected = false
         lastSampleAt = time   // 연결 알림이 센서 값보다 먼저 와도 바로 다시 끊김으로 보지 않는다
-        // 모니터링·추가 탐지 중이었다면 전부 초기화하고 처음부터. 이미 울리기로 한 알림은 그대로 둔다
+        // 미션 중이었다면 새 정면 기준을 잡고 미션을 처음부터 한다. 끊긴 동안에는 건너뛰지 않고 기다린다
+        if phase == .mission {
+            startCalibration(for: .mission, until: time.addingTimeInterval(config().calibration))
+            resetMissionProgress()
+            return [.clearDisconnectWarning, .playMissionMusic]
+        }
+        // 모니터링·추가 탐지 중이었다면 전부 초기화하고 처음부터. 이미 울리기로 한 알림은 그대로 둔다.
+        // 1차 알림과 3초 안내는 끊겨도 `tick`이 그대로 진행한다
         if isWatching && !alertPending {
             restartMonitoring(at: time)
         } else {
@@ -317,11 +325,15 @@ final class DailyPodSession {
 
     // MARK: 미션
 
-    private func startMission() -> [DailyPodEffect] {
+    private func resetMissionProgress() {
         missionStepIndex = 0
         missionStepProgress = 0
         missionRoll = 0
         missionLastSample = nil
+    }
+
+    private func startMission() -> [DailyPodEffect] {
+        resetMissionProgress()
         phase = .mission
         return [.stopAlarm, .playMissionMusic]
     }

@@ -512,6 +512,77 @@ final class DailyPodSessionTests: XCTestCase {
         XCTAssertEqual(d.session.nodCount, 4)
     }
 
+    // MARK: 알림·미션 중 끊김
+
+    /// 알림을 두어 미션을 시작한다
+    private func reachMission(_ d: Driver) {
+        d.reachAlert()
+        d.run(13.3)
+        _ = d.take()
+    }
+
+    func test_알림과_3초_안내는_끊겨도_그대로_진행해_미션이_된다() {
+        let d = Driver()
+        d.reachAlert()
+        d.run(10.1, sensor: false)
+        XCTAssertEqual(d.session.phase, .gap)
+        d.run(3.1, sensor: false)
+        XCTAssertEqual(d.session.phase, .mission)
+    }
+
+    func test_미션_중_끊기면_건너뛰지_않고_기다린다() {
+        let d = Driver()
+        reachMission(d)
+        d.run(1800, sensor: false)
+        XCTAssertEqual(d.session.phase, .mission)
+        XCTAssertEqual(d.take(), [.showDisconnectWarning])
+        XCTAssertEqual(d.session.dismissAlert(at: d.time), [])
+        XCTAssertEqual(d.session.cancelNap(at: d.time), [])
+        XCTAssertEqual(d.session.finishMission(at: d.time), [])
+        XCTAssertEqual(d.session.phase, .mission)
+    }
+
+    func test_미션_중_다시_연결하면_3초_보정_뒤_처음부터() {
+        let d = Driver()
+        reachMission(d)
+        d.run(3.3, roll: 28.6)                              // 1단계 통과
+        XCTAssertEqual(d.session.missionStepIndex, 1)
+        d.run(5, sensor: false)
+        _ = d.take()
+        d.run(0.1, roll: 20)                                // 다시 착용
+        XCTAssertEqual(d.take(), [.clearDisconnectWarning, .playMissionMusic])
+        XCTAssertEqual(d.session.missionStepIndex, 0)
+        XCTAssertEqual(d.session.missionStepProgress, 0)
+        XCTAssertTrue(d.session.isCalibrating)
+        XCTAssertEqual(d.session.missionTargetRoll, 0)      // 보정 중에는 정면을 보여 준다
+        d.run(3.1, roll: 20)                                // 20도 기운 자세가 새 정면
+        XCTAssertFalse(d.session.isCalibrating)
+        d.run(1, roll: 48.6)                                // 새 기준에서 오른쪽 28.6도
+        XCTAssertEqual(d.session.missionStepProgress, 1, accuracy: 0.2)
+    }
+
+    func test_끊긴_채_시작한_미션도_연결하면_보정부터() {
+        let d = Driver()
+        d.reachAlert()
+        d.run(14, sensor: false)
+        XCTAssertEqual(d.session.phase, .mission)
+        d.run(0.2)
+        XCTAssertTrue(d.session.isCalibrating)
+        XCTAssertEqual(d.session.missionStepIndex, 0)
+    }
+
+    func test_끊긴_채_알림을_끄면_기다렸다가_연결_뒤_모니터링() {
+        let d = Driver()
+        d.reachAlert()
+        d.run(3, sensor: false)
+        _ = d.session.dismissAlert(at: d.time)
+        d.run(1200, sensor: false)
+        XCTAssertEqual(d.session.phase, .extraDetection)    // 미션 없이 기다린다
+        d.run(0.2)
+        XCTAssertEqual(d.session.phase, .monitoring)
+        XCTAssertTrue(d.session.isCalibrating)
+    }
+
     func test_시작_전에는_연결_변화를_무시한다() {
         let d = Driver()
         XCTAssertEqual(d.session.connectionChanged(false, at: d.time), [])
