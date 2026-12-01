@@ -78,8 +78,8 @@ final class DailyPodSession {
     @ObservationIgnored private var baselinePitch = 0.0
     @ObservationIgnored private var baselineRoll = 0.0
     @ObservationIgnored private var calibrationSamples: [(pitch: Double, roll: Double)] = []
-    @ObservationIgnored private var excursionStart: Date?
-    @ObservationIgnored private var excursionPeak = 0.0
+    @ObservationIgnored private var excursionStart: [Date?] = [nil, nil, nil, nil]
+    @ObservationIgnored private var excursionPeak = [0.0, 0.0, 0.0, 0.0]
     @ObservationIgnored private var nodDetector = NodDetector()
     @ObservationIgnored private var movementDetector = MovementDetector()
     @ObservationIgnored private var missionLastSample: Date?
@@ -178,13 +178,15 @@ final class DailyPodSession {
         return effects
     }
 
-    /// 정면 기준보다 `nodDegrees` 이상 앞으로 숙였다가 `nodReturnDegrees` 안으로 돌아오면 1회
+    /// 정면 기준보다 `nodDegrees` 이상 기울었다가 `nodReturnDegrees` 안으로 돌아오면 1회.
+    /// 앞으로 숙이는 것뿐 아니라 뒤로 젖히거나 좌우로 떨어지는 것도 같은 방식으로 센다
     private func detectNod(_ d: SensorData, at time: Date) -> [DailyPodEffect] {
         let forward = (d.pitch - baselinePitch) * DailyPodRules.nodPitchSign
+        let roll = d.roll - baselineRoll
         #if DEBUG
-        logExcursion(forward, d.timestamp)
+        logExcursions([forward, -forward, roll, -roll], d.timestamp)   // 앞, 뒤, 오른쪽, 왼쪽
         #endif
-        return nodDetector.update(forward: forward) ? registerNod(at: time) : []
+        return nodDetector.update(forward: forward, roll: roll) ? registerNod(at: time) : []
     }
 
     private func registerNod(at time: Date) -> [DailyPodEffect] {
@@ -200,16 +202,21 @@ final class DailyPodSession {
     }
 
     #if DEBUG
-    /// 튜닝용: 기준에서 `nodReturnDegrees` 이상 숙였다 돌아온 움직임마다 최대 각도와 유지 시간을 콘솔에 남긴다
-    private func logExcursion(_ forward: Double, _ time: Date) {
-        if forward >= DailyPodRules.nodReturnDegrees {
-            if excursionStart == nil { excursionStart = time; excursionPeak = 0 }
-            excursionPeak = max(excursionPeak, forward)
-        } else if let start = excursionStart {
-            let counted = excursionPeak >= DailyPodRules.nodDegrees
-            print(String(format: "[TUNE] 앞 최대 %.0f° 유지 %.1fs %@", excursionPeak, time.timeIntervalSince(start),
-                         counted ? "→ 꾸벅임 집계" : "(기준 미달)"))
-            excursionStart = nil
+    private static let directionNames = ["앞", "뒤", "오른쪽", "왼쪽"]
+
+    /// 튜닝용: 기준에서 8도 넘게 벗어났다 돌아온 움직임마다 방향, 최대 각도, 유지 시간을 콘솔에 남긴다
+    private func logExcursions(_ tilts: [Double], _ time: Date) {
+        for i in tilts.indices {
+            if tilts[i] >= DailyPodRules.nodReturnDegrees {
+                if excursionStart[i] == nil { excursionStart[i] = time; excursionPeak[i] = 0 }
+                excursionPeak[i] = max(excursionPeak[i], tilts[i])
+            } else if let start = excursionStart[i] {
+                let counted = excursionPeak[i] >= DailyPodRules.nodDegrees
+                print(String(format: "[TUNE] %@ 최대 %.0f° 유지 %.1fs %@",
+                             Self.directionNames[i], excursionPeak[i], time.timeIntervalSince(start),
+                             counted ? "→ 꾸벅임 집계" : "(기준 미달)"))
+                excursionStart[i] = nil
+            }
         }
     }
     #endif
