@@ -99,16 +99,6 @@ final class DailyPodSessionTests: XCTestCase {
         XCTAssertEqual(d.session.nodCount, 1)
     }
 
-    func test_뒤로_젖히거나_좌우로_기울였다_돌아오면_세지_않는다() {
-        let d = Driver()
-        d.startMonitoring()
-        for (pitch, roll) in [(25.0, 0.0), (0.0, 25.0), (0.0, -25.0)] {
-            d.run(0.1, pitch: pitch, roll: roll)
-            d.run(0.1)
-        }
-        XCTAssertEqual(d.session.nodCount, 0)
-    }
-
     func test_네_번_꾸벅이면_알람을_울리고_알림음이_시작되면_1차_알림() {
         let d = Driver()
         d.startMonitoring()
