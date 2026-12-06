@@ -381,7 +381,7 @@ final class DailyPodStore {
         let content = UNMutableNotificationContent()
         content.title = "AirPods 신호가 끊겼어요"
         content.body = session.phase == .napping
-            ? "AirPods가 없어도 쪽잠이 끝나면 알람이 울려요."
+            ? "AirPods를 착용해야 쪽잠이 끝날 때 알람 소리가 나요."
             : "AirPods가 빠졌거나 연결이 끊긴 것 같아요. 끊긴 동안은 졸음을 감지하지 못해요."
         // 폰 스피커를 쓰지 않으므로 알림 소리는 넣지 않는다
         content.interruptionLevel = .timeSensitive
