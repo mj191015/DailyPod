@@ -12,7 +12,6 @@ import Observation
 import CoreMotion
 import CoreLocation
 import AlarmKit
-import AudioToolbox
 
 // MARK: - 규칙 상수 (기준 변경은 여기서만)
 
@@ -216,7 +215,6 @@ final class DailyPodStore {
     @ObservationIgnored private let alarm = AlarmService()
 
     @ObservationIgnored private var tickTask: Task<Void, Never>?
-    @ObservationIgnored private var vibrationTask: Task<Void, Never>?
     @ObservationIgnored private var keepAlive: CLLocationManager?
 
     init() {
@@ -355,24 +353,9 @@ final class DailyPodStore {
             case .stopAlarm: alarm.stop()
             case .playMissionMusic: alarm.playMissionMusic()
             case .playAlertSound: alarm.playAlertSound()
-            case .startVibrating: startVibrating()
-            case .stopVibrating:
-                vibrationTask?.cancel()
-                vibrationTask = nil
             case .showDisconnectWarning: showDisconnectNotification()
             case .clearDisconnectWarning:
                 UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["dp.airpods"])
-            }
-        }
-    }
-
-    /// 멈추라고 할 때까지 진동을 반복한다
-    private func startVibrating() {
-        vibrationTask?.cancel()
-        vibrationTask = Task {
-            while !Task.isCancelled {
-                AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
-                try? await Task.sleep(for: .milliseconds(1200))
             }
         }
     }
