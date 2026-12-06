@@ -525,7 +525,7 @@ final class DailyPodSessionTests: XCTestCase {
         reachMission(d)
         d.run(1800, sensor: false)
         XCTAssertEqual(d.session.phase, .mission)
-        XCTAssertEqual(d.take(), [.showDisconnectWarning, .startVibrating])
+        XCTAssertEqual(d.take(), [.showDisconnectWarning])
         XCTAssertEqual(d.session.dismissAlert(at: d.time), [])
         XCTAssertEqual(d.session.cancelNap(at: d.time), [])
         XCTAssertEqual(d.session.finishMission(at: d.time), [])
@@ -540,7 +540,7 @@ final class DailyPodSessionTests: XCTestCase {
         d.run(5, sensor: false)
         _ = d.take()
         d.run(0.1, roll: 20)                                // 다시 착용
-        XCTAssertEqual(d.take(), [.clearDisconnectWarning, .playMissionMusic, .stopVibrating])
+        XCTAssertEqual(d.take(), [.clearDisconnectWarning, .playMissionMusic])
         XCTAssertEqual(d.session.missionStepIndex, 0)
         XCTAssertEqual(d.session.missionStepProgress, 0)
         XCTAssertTrue(d.session.isCalibrating)
@@ -573,54 +573,54 @@ final class DailyPodSessionTests: XCTestCase {
         XCTAssertTrue(d.session.isCalibrating)
     }
 
-    // MARK: AirPods 없이 알림 (폰 스피커 대신 진동)
+    // MARK: AirPods 없이 알림 (소리 없이 화면만)
 
-    func test_알림_중_빼면_진동하고_다시_끼면_AirPods에서_알림음() {
+    func test_알림_중_빼면_경고하고_다시_끼면_AirPods에서_알림음() {
         let d = Driver()
         d.reachAlert()
-        XCTAssertEqual(d.session.connectionChanged(false, at: d.time), [.showDisconnectWarning, .startVibrating])
+        XCTAssertEqual(d.session.connectionChanged(false, at: d.time), [.showDisconnectWarning])
         XCTAssertEqual(d.session.connectionChanged(true, at: d.time),
-                       [.clearDisconnectWarning, .playAlertSound, .stopVibrating])
+                       [.clearDisconnectWarning, .playAlertSound])
         XCTAssertEqual(d.session.phase, .alert1)
     }
 
-    func test_뺀_채_미션까지_가면_음악_없이_진동이_이어진다() {
+    func test_뺀_채_미션까지_가면_음악_없이_기다린다() {
         let d = Driver()
         d.reachAlert()
         d.run(2.2, sensor: false)
-        XCTAssertEqual(d.take(), [.showDisconnectWarning, .startVibrating])
+        XCTAssertEqual(d.take(), [.showDisconnectWarning])
         d.run(1800, sensor: false)
         XCTAssertEqual(d.session.phase, .mission)
-        XCTAssertFalse(d.take().contains(where: { $0 == .playMissionMusic || $0 == .stopVibrating }))
+        XCTAssertFalse(d.take().contains(.playMissionMusic))
         d.run(0.1)
-        XCTAssertEqual(d.take(), [.clearDisconnectWarning, .playMissionMusic, .stopVibrating])
+        XCTAssertEqual(d.take(), [.clearDisconnectWarning, .playMissionMusic])
     }
 
-    func test_AirPods_없이_쪽잠이_끝나면_소리_대신_진동으로_1차_알림() {
+    func test_AirPods_없이_쪽잠이_끝나면_소리_없이_1차_알림() {
         let d = Driver()
         d.startMonitoring()
         _ = d.session.startNap(minutes: 1, alarmAuthorized: false, at: d.time)
         d.run(60.3, sensor: false)
         XCTAssertEqual(d.session.phase, .alert1)
         XCTAssertFalse(d.effects.contains(.ringAlarmNow))
-        XCTAssertTrue(d.effects.contains(.startVibrating))
     }
 
-    func test_뺀_채_알림을_끄면_진동이_멈춘다() {
+    func test_뺀_채_알림을_끄면_알람만_멈춘다() {
         let d = Driver()
         d.reachAlert()
         _ = d.session.connectionChanged(false, at: d.time)
-        XCTAssertEqual(d.session.dismissAlert(at: d.time), [.stopAlarm, .stopVibrating])
+        XCTAssertEqual(d.session.dismissAlert(at: d.time), [.stopAlarm])
     }
 
-    func test_모니터링을_중지하면_진동이_멈춘다() {
+    func test_뺀_채_모니터링을_중지하면_경고가_해제된다() {
         let d = Driver()
         d.reachAlert()
         _ = d.session.connectionChanged(false, at: d.time)
-        XCTAssertTrue(d.session.stop().contains(.stopVibrating))
+        XCTAssertTrue(d.session.stop().contains(.clearDisconnectWarning))
+        XCTAssertEqual(d.session.phase, .idle)
     }
 
-    func test_모니터링_중에_빼는_것은_진동하지_않는다() {
+    func test_모니터링_중에_빼면_경고만_한다() {
         let d = Driver()
         d.startMonitoring()
         XCTAssertEqual(d.session.connectionChanged(false, at: d.time), [.showDisconnectWarning])

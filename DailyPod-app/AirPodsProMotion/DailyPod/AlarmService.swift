@@ -9,7 +9,6 @@
 import SwiftUI
 import AlarmKit
 import AVFoundation
-import AudioToolbox
 
 struct DailyPodAlarmData: AlarmMetadata {}
 
@@ -60,7 +59,7 @@ final class EarTonePlayer {
         } else {
             try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
         }
-        // 녹음 가능한 카테고리에서도 진동이 울리게 한다
+        // 녹음 가능한 카테고리에서도 햅틱과 시스템 소리가 나게 한다
         try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
     }
 
@@ -193,12 +192,11 @@ final class EarTonePlayer {
             while !Task.isCancelled {
                 guard let self else { return }
                 // 소리가 나는 동안 계속 출력 경로를 확인한다. AirPods를 낀 채 출력만 폰으로 돌아간 경우에도
-                // 아무 알림이 없지 않도록, 막힌 동안에는 진동하면서 AirPods로 되돌리기를 다시 시도한다
+                // 소리가 막힌 동안에는 AirPods로 되돌리기를 다시 시도한다
                 if self.applyOutputGate() {
                     mutedTicks = 0
                 } else {
                     if mutedTicks % 8 == 0 {   // 약 1.2초마다
-                        AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
                         self.pullBackToAirPods()
                     }
                     mutedTicks += 1
@@ -337,7 +335,7 @@ final class AlarmService {
         stop()
         EarTonePlayer.preferBluetooth = false
         guard isAuthorized else { onAlertBegan?(); return }   // 알람 권한이 없으면 앱 화면만 띄운다
-        // 알림음은 이어폰으로만 낸다. AirPods가 없으면 소리 없이 진동으로 알린다 (`applyOutputGate`)
+        // 알림음은 이어폰으로만 낸다. AirPods가 없으면 소리를 내지 않는다 (`applyOutputGate`)
         // 발표용 설정이 켜져 있으면 AirPods를 끼고 있어도 알람키트가 폰 스피커로 울린다
         let earMode = !DPSettings.demoSpeaker
         if earMode { _ = EarTonePlayer.isEarphoneRoute() }   // 오디오 세션 준비

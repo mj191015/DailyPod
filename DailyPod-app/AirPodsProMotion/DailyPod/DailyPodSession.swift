@@ -42,9 +42,6 @@ enum DailyPodEffect: Equatable {
     case playMissionMusic
     /// 다시 착용했을 때 1차 알림음을 AirPods에서 이어 낸다
     case playAlertSound
-    /// AirPods 없이 깨워야 할 때. 폰 스피커는 쓰지 않는다
-    case startVibrating
-    case stopVibrating
     case showDisconnectWarning
     case clearDisconnectWarning
 }
@@ -90,7 +87,6 @@ final class DailyPodSession {
     /// 지금의 1차 알림이 쪽잠 종료 알림인지
     @ObservationIgnored private var alertFromNap = false
     @ObservationIgnored private var missionDoneEnd = Date.distantFuture
-    @ObservationIgnored private var vibrating = false
     @ObservationIgnored private var excursionStart: [Date?] = [nil, nil, nil, nil]
     @ObservationIgnored private var excursionPeak = [0.0, 0.0, 0.0, 0.0]
     @ObservationIgnored private var nodDetector = NodDetector()
@@ -142,15 +138,7 @@ final class DailyPodSession {
         phase = .idle
         alertPending = false
         napAlarmScheduled = false
-        return settle([.clearDisconnectWarning, .stopAlarm])
-    }
-
-    /// AirPods 없이 알림, 3초 안내, 미션 상태에 있는 동안 진동한다. 그 상태에 들어가거나 나올 수 있는 입력의 끝에서 부른다
-    private func settle(_ effects: [DailyPodEffect]) -> [DailyPodEffect] {
-        let needed = airPodsDisconnected && (phase == .alert1 || phase == .gap || phase == .mission)
-        guard needed != vibrating else { return effects }
-        vibrating = needed
-        return effects + [needed ? .startVibrating : .stopVibrating]
+        return [.clearDisconnectWarning, .stopAlarm]
     }
 
     private func startCalibration(for phase: DailyPodPhase, until end: Date) {
@@ -164,7 +152,7 @@ final class DailyPodSession {
     // MARK: AirPods 연결 끊김
 
     func connectionChanged(_ connected: Bool, at time: Date) -> [DailyPodEffect] {
-        settle(applyConnection(connected, at: time))
+        applyConnection(connected, at: time)
     }
 
     private func applyConnection(_ connected: Bool, at time: Date) -> [DailyPodEffect] {
@@ -214,7 +202,7 @@ final class DailyPodSession {
     // MARK: 센서 값
 
     func sensor(_ d: SensorData, at time: Date) -> [DailyPodEffect] {
-        settle(applySensor(d, at: time))
+        applySensor(d, at: time)
     }
 
     private func applySensor(_ d: SensorData, at time: Date) -> [DailyPodEffect] {
@@ -317,7 +305,7 @@ final class DailyPodSession {
     // MARK: 1차 알림 → 추가 탐지 / 미션
 
     /// 알람을 울린다. 알림음이 시작되면 `alarmSoundBegan`이 1차 알림 단계로 넘긴다
-    /// AirPods가 없으면 소리를 내지 않고 바로 1차 알림 화면으로 간다 (진동은 `settle`이 켠다)
+    /// AirPods가 없으면 소리를 내지 않고 바로 1차 알림 화면으로 간다
     private func startAlert1(at time: Date) -> [DailyPodEffect] {
         guard !alertPending else { return [] }
         guard !airPodsDisconnected else { return alarmSoundBegan(at: time) }
@@ -333,14 +321,14 @@ final class DailyPodSession {
         alertFromNap = phase == .napping
         alert1End = time.addingTimeInterval(config().alert1)
         phase = .alert1
-        return settle([])
+        return []
     }
 
     /// 잠금·홈 화면에서 시스템 알람을 끈 경우 = 앱의 X 버튼과 같다
     func systemAlarmDismissed(at time: Date) -> [DailyPodEffect] {
         var effects: [DailyPodEffect] = []
         if alertPending || phase == .napping { effects += alarmSoundBegan(at: time) }
-        return settle(effects + dismissAlert(at: time))
+        return effects + dismissAlert(at: time)
     }
 
     /// X 버튼 또는 시스템 알람 끄기
@@ -356,7 +344,7 @@ final class DailyPodSession {
         }
         extraEnd = extraStart.addingTimeInterval(config().extraDetection)
         phase = .extraDetection
-        return settle([.stopAlarm])
+        return [.stopAlarm]
     }
 
     // MARK: 미션
@@ -404,7 +392,7 @@ final class DailyPodSession {
     // MARK: 시간 진행
 
     func tick(at time: Date) -> [DailyPodEffect] {
-        settle(applyTick(at: time))
+        applyTick(at: time)
     }
 
     private func applyTick(at time: Date) -> [DailyPodEffect] {

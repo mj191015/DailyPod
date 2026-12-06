@@ -115,7 +115,7 @@ private struct AirPodsWarning: View {
                         Image(systemName: "airpodspro")
                             .font(.system(size: 72))
                     }
-                    Text(store.phase == .napping ? "AirPods가 없으면 진동으로 깨워요" : "AirPods를 착용해 주세요")
+                    Text(store.phase == .napping ? "AirPods를 착용해야 알람 소리가 나요" : "AirPods를 착용해 주세요")
                         .font(atTop ? .headline : .title.bold())
                         .multilineTextAlignment(.center)
                     if !atTop {
